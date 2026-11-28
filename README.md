@@ -14,7 +14,7 @@ C# のコードを Roslyn で構文解析して構文木を表示し、**コー�
 ## 起動
 
 ```powershell
-cd HotaruCodeViz
+cd src
 dotnet run
 ```
 
@@ -35,6 +35,18 @@ dotnet run
 | 変数ウォッチ / 式の値 | 機能のオン・オフ（次の実行から反映） |
 | 行番号の欄をクリック / F9 | その行にブレークポイント（赤い点）を付け外しする。実行中でも変更できる |
 | ヒートマップ | 行ごとの実行回数を色と数で表示する（灰色の「未実行」は一度も通らなかった行） |
+
+### 使えるライブラリ
+
+貼り付けたコードで使えるのは、**.NET 10 の標準ライブラリのうち、アセンブリ名が `System` で始まるもの**と、`mscorlib` / `netstandard` / `Microsoft.CSharp` です（`CodeRunner.cs` の `References` で、実行中のランタイムのアセンブリから名前で選んでいます）。
+
+| | 例 |
+|---|---|
+| 使える | コレクション（`List` / `Dictionary` / `PriorityQueue` など）、LINQ、`System.Text`、`System.Text.RegularExpressions`、`System.Numerics`（`BigInteger` など）、`System.Text.Json`、`System.Xml.Linq`、`System.IO`、`System.Net.Http`、`System.Threading.Tasks`、`System.Diagnostics`（`Stopwatch` など）、`System.Security.Cryptography`、`dynamic`、`unsafe` |
+| 使えない | NuGet パッケージ（このアプリが使っている NAudio や Roslyn も）、名前が `Microsoft.` で始まる標準アセンブリ（`Microsoft.Win32.Registry` など）、WPF の本体（`PresentationFramework` など） |
+
+- 最初から `using` してある名前空間：`System` / `System.Collections.Generic` / `System.Linq` / `System.Text` / `System.Threading.Tasks`。ほかの名前空間（`System.Numerics` など）は自分で `using` を書いてください。
+- コンソールアプリとしてコンパイルするので、ウィンドウを出すコード（WinForms など）はまともに動きません。
 
 ### アルゴリズム図鑑（📚 図鑑 と 🎨 配列タブ）
 
@@ -339,6 +351,7 @@ Roslyn の `ControlFlowGraph` から作るので、`for` の `i++` や `foreach`
 ## 制限事項
 
 - 対応言語は C# だけです。
+- 使えるライブラリは .NET の標準ライブラリの一部だけです。NuGet パッケージや手元の DLL は追加できません（→「使えるライブラリ」）。
 - `=>` で書いたメソッドやプロパティの本体は、ステートメント単位では光りません（中の式は光ります）。
 - 計装しているぶん、早送りでも普通の実行よりは遅くなります（各ステップで呼び出しが1回増え、変数ウォッチ用の配列も作るため）。
 - ブレークポイントは行番号で覚えています。止めたあとにコードを編集して行がずれても、ブレークポイントはその行番号に残ったままです。
