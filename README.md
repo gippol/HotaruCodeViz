@@ -14,7 +14,7 @@ C# のコードを Roslyn で構文解析して構文木を表示し、**コー�
 ## 起動
 
 ```powershell
-cd HotaruCodeViz
+cd src
 dotnet run
 ```
 
