@@ -509,6 +509,7 @@ public partial class MainWindow : Window
         var tree = _tree!;
         bool watch = WatchCheck.IsChecked == true;
         bool exprs = ExprCheck.IsChecked == true;
+        bool overflow = OverflowCheck.IsChecked == true;
         string input = InputBox.Text;
 
         _building = true;
@@ -518,7 +519,7 @@ public partial class MainWindow : Window
         try
         {
             var conditions = ActiveBreakConditions();
-            result = await Task.Run(() => CodeRunner.Build(tree, watch, exprs, conditions, calls: watch));
+            result = await Task.Run(() => CodeRunner.Build(tree, watch, exprs, conditions, calls: watch, overflow: overflow));
         }
         catch (Exception ex)
         {
@@ -546,6 +547,7 @@ public partial class MainWindow : Window
         StartCalls(result, watch);
         StartMemory(result, watch);
         StartFlow(result);
+        StartOverflow(result, overflow);
         AcceptCompiledConditions(result);
         _hitCounter = new HitCounter();
         Tracer.HitCounts = _hitCounter;
@@ -598,6 +600,7 @@ public partial class MainWindow : Window
                 UpdateTimeline();
                 FinishCalls();
                 ShowFlowTab();
+                FinishOverflow();
             });
         })
         { IsBackground = true, Name = "UserCode", };
@@ -668,7 +671,8 @@ public partial class MainWindow : Window
             PlaySound(info, ev);
         }
 
-        var color = info.Kind switch
+        bool overflowed = IsOverflow(ev.Id);
+        var color = overflowed ? Palette.FalseRed : info.Kind switch
         {
             HitKind.Condition => ev.Value == "true" ? Palette.TrueGreen : Palette.FalseRed,
             HitKind.Expression => Palette.ExprPurple,
@@ -701,6 +705,7 @@ public partial class MainWindow : Window
             HitKind.Condition => $"条件 {Palette.Snippet(node)} → {ev.Value}",
             _ => $"式 {Palette.Snippet(node)} → {ev.Value}",
         };
+        if (overflowed) StatusText.Text = prefix + $"ステップ {ev.Step:N0}　" + OverflowStatus(info, ev.Id);
 
         // ツリー（表示しているときだけ）
         if (ViewTabs.SelectedIndex == 1 && EnsureItem(node) is { } item)

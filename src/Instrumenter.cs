@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace HotaruCodeViz;
@@ -38,6 +39,12 @@ public sealed class InstrumentOptions
 
     /// <summary>条件がその場所ではコンパイルできなかった（変数がスコープにないなど）ので、条件を差し込まない場所。</summary>
     public HashSet<SyntaxNode> NoBreakCondition { get; } = new();
+
+    /// <summary>int / long の + - * と += -= *= を計装して、オーバーフローを見つける。</summary>
+    public bool Overflow { get; set; }
+
+    /// <summary>コンパイルエラーの原因になったので、オーバーフローを調べない式。</summary>
+    public HashSet<SyntaxNode> NoOverflow { get; } = new();
 }
 
 /// <summary>
@@ -152,6 +159,10 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         }
 
         var visited = base.Visit(node);
+
+        // int / long の演算を Tracer.OvAdd(id, a, b) などに置き換える（オーバーフロー探知機）
+        if (_opt.Overflow && node is ExpressionSyntax oe && visited is ExpressionSyntax ov && OverflowCall(oe, ov) is { } oc)
+            visited = oc;
 
         // 式を Tracer.Expr(id, 式) で包む
         if (_opt.Expressions && node is ExpressionSyntax e && visited is ExpressionSyntax ve && ShouldWrap(e))
@@ -431,6 +442,104 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         }
         return "";
     }
+
+    // ======================= オーバーフロー探知機 =======================
+    //
+    //   a * b   → Tracer.OvMul(id, (a), (b))         （int なら int のまま、long なら long のまま返す）
+    //   s += x  → Tracer.OvAddTo(id, ref s, (x))     （変数・フィールド・配列の要素だけ。プロパティ（List の [] など）は対象外）
+    //
+    // checked の中（もともと例外になる）・定数・ユーザー定義の演算子・int? などは対象外。
+
+    /// <summary>オーバーフローを調べる計装ポイントの ID（Map では HitKind.Expression として登録する）。</summary>
+    public HashSet<int> OverflowIds { get; } = new();
+
+    private ExpressionSyntax? OverflowCall(ExpressionSyntax original, ExpressionSyntax visited)
+    {
+        if (_opt.NoOverflow.Contains(original)) return null;
+        if (original is not (BinaryExpressionSyntax or AssignmentExpressionSyntax)) return null;
+        if (original.Ancestors().Any(a => a is AttributeSyntax)) return null;
+        if (_model.GetConstantValue(original).HasValue) return null;
+
+        IOperation? op;
+        try { op = _model.GetOperation(original); }
+        catch { return null; }
+
+        switch (op)
+        {
+            case IBinaryOperation b when visited is BinaryExpressionSyntax vb
+                                         && OverflowName(b.OperatorKind) is { } name
+                                         && !b.IsChecked && !b.IsLifted && b.OperatorMethod is null && IsInt32OrInt64(b.Type):
+            {
+                int id = RegisterOverflow(original);
+                return OverflowInvocation("Ov" + name, id,
+                    Argument(ParenthesizedExpression(vb.Left)), Argument(ParenthesizedExpression(vb.Right)));
+            }
+            case ICompoundAssignmentOperation c when visited is AssignmentExpressionSyntax va
+                                                     && OverflowName(c.OperatorKind) is { } name
+                                                     && !c.IsChecked && !c.IsLifted && c.OperatorMethod is null
+                                                     && IsInt32OrInt64(c.Target.Type)
+                                                     && c.InConversion.IsIdentity && c.OutConversion.IsIdentity
+                                                     && c.Target is ILocalReferenceOperation or IParameterReferenceOperation
+                                                         or IFieldReferenceOperation or IArrayElementReferenceOperation:
+            {
+                int id = RegisterOverflow(original);
+                return OverflowInvocation("Ov" + name + "To", id,
+                    Argument(null, Token(SyntaxKind.RefKeyword), va.Left.WithoutTrivia()),
+                    Argument(ParenthesizedExpression(va.Right)));
+            }
+            // list[i] += x / dict[key] += x / obj.Prop += x は ref で渡せないので l[i] = Tracer.OvAdd(id, l[i], (x)) にする。
+            // 左辺を 2 回評価するので、レシーバーと添字が副作用のない単純な式（変数・フィールド・定数）のときだけ
+            case ICompoundAssignmentOperation c when visited is AssignmentExpressionSyntax va
+                                                     && OverflowName(c.OperatorKind) is { } name
+                                                     && !c.IsChecked && !c.IsLifted && c.OperatorMethod is null
+                                                     && IsInt32OrInt64(c.Target.Type)
+                                                     && c.InConversion.IsIdentity && c.OutConversion.IsIdentity
+                                                     && c.Target is IPropertyReferenceOperation p
+                                                     && (p.Instance is null || IsSimple(p.Instance))
+                                                     && p.Arguments.All(a => IsSimple(a.Value)):
+            {
+                int id = RegisterOverflow(original);
+                // 読む側は元の左辺のまま（計装した左辺を 2 回置くと、中の Tracer.Expr が 2 回数えられる）
+                var read = ((AssignmentExpressionSyntax)original).Left.WithoutTrivia();
+                return AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, va.Left.WithoutTrivia(),
+                    OverflowInvocation("Ov" + name, id,
+                        Argument(read), Argument(ParenthesizedExpression(va.Right))));
+            }
+            default:
+                return null;
+        }
+    }
+
+    private int RegisterOverflow(ExpressionSyntax original)
+    {
+        int id = Register(new HitInfo(original, HitKind.Expression, [], [], ScopeName(original.SpanStart)));
+        OverflowIds.Add(id);
+        return id;
+    }
+
+    private static string? OverflowName(BinaryOperatorKind kind) => kind switch
+    {
+        BinaryOperatorKind.Add => "Add",
+        BinaryOperatorKind.Subtract => "Sub",
+        BinaryOperatorKind.Multiply => "Mul",
+        _ => null,
+    };
+
+    /// <summary>何回評価しても同じで、副作用のない式（ローカル変数・引数・フィールド・定数・this）。</summary>
+    private static bool IsSimple(IOperation op) => op switch
+    {
+        IConversionOperation { IsImplicit: true } c => IsSimple(c.Operand),
+        ILocalReferenceOperation or IParameterReferenceOperation or IInstanceReferenceOperation => true,
+        IFieldReferenceOperation f => f.Instance is null || IsSimple(f.Instance),
+        _ => op.ConstantValue.HasValue,
+    };
+
+    private static bool IsInt32OrInt64(ITypeSymbol? t) => t?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64;
+
+    private static InvocationExpressionSyntax OverflowInvocation(string name, int id, params ArgumentSyntax[] args) =>
+        InvocationExpression(
+            ParseExpression("global::HotaruCodeViz.Tracer." + name),
+            ArgumentList(SeparatedList(args.Prepend(Argument(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(id)))))));
 
     // ======================= 式の値 =======================
 
