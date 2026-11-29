@@ -36,7 +36,7 @@ public partial class MainWindow
 
     /// <summary>今「過去を見てよい」状態か（一時停止中か、実行が終わったあと）。</summary>
     private bool CanTimeTravel =>
-        _history is { Count: > 0 } && !_measuring && !_building && (!_running || Tracer.Paused);
+        _history is { Count: > 0 } && !BatchRunning && !_building && (!_running || Tracer.Paused);
 
     private void UpdateTimeline()
     {
