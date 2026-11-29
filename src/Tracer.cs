@@ -85,7 +85,7 @@ public sealed class ExecutionHistory(int capacity)
 ///   間引き   … DelayMs が小さいときは、UI への通知を 1 秒に 30 回までにする
 ///   早送り   … UI に通知せず全速で走り、ブレークポイントで止まる
 /// </summary>
-public static class Tracer
+public static partial class Tracer
 {
     /// <summary>待ち時間がこれ未満なら、画面の更新を間引く。</summary>
     public const int ThrottleBelowMs = 30;
@@ -206,6 +206,7 @@ public static class Tracer
         _frames = NewFrames();
         _frameThread = -1;
         MemorySnapshot.Reset();
+        ResetOverflow();
     }
 
     public static void RequestStop() => _stop = true;

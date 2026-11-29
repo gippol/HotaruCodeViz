@@ -28,6 +28,8 @@
                       ToolTip="次の実行から有効"/>
             <CheckBox x:Name="ExprCheck" Content="式の値" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="a + b → 7 のように式ごとに光らせる（次の実行から有効）"/>
+            <CheckBox x:Name="OverflowCheck" Content="💥 オーバーフロー" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+                      ToolTip="int / long の + - * と += -= *= が範囲を超えたら、赤く光らせて止める（場所ごとに最初の 1 回だけ。次の実行から有効）"/>
             <CheckBox x:Name="SoundCheck" Content="🔊 音" IsChecked="False" VerticalAlignment="Center" Margin="6,0,2,0"
                       Checked="SoundCheck_Changed" Unchecked="SoundCheck_Changed"
                       ToolTip="実行を音で聴く：高さ＝行番号（ペンタトニック）、再帰が深いほど高く、true は明るい音・false は「ぽん」と下がる音、return はベル"/>

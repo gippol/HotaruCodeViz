@@ -12,10 +12,11 @@ namespace HotaruCodeViz;
 /// <param name="ConditionErrors">使えなかった条件（行 → 理由）</param>
 /// <param name="Methods">呼び出しの木に入れたメソッド（Tracer.Enter の ID → 情報）</param>
 /// <param name="Flow">制御フローグラフ（作れなかったら null）</param>
+/// <param name="OverflowIds">オーバーフローを調べている計装ポイントの ID</param>
 public sealed record BuildResult(
     byte[]? Bytes, Dictionary<int, HitInfo> Map, List<string> Errors, List<string> Notes,
     Dictionary<int, int>? BreakConditionIds = null, Dictionary<int, string>? ConditionErrors = null,
-    Dictionary<int, CallTarget>? Methods = null, FlowProgram? Flow = null);
+    Dictionary<int, CallTarget>? Methods = null, FlowProgram? Flow = null, HashSet<int>? OverflowIds = null);
 
 /// <summary>Roslyn でメモリ上にコンパイルして実行する。</summary>
 public static class CodeRunner
@@ -59,8 +60,9 @@ public static class CodeRunner
     /// </summary>
     /// <param name="breakConditions">条件付きブレークポイント（行 → 条件式）</param>
     /// <param name="calls">メソッドの入口・出口を計装して呼び出しの木を記録する</param>
+    /// <param name="overflow">int / long の演算を計装してオーバーフローを見つける</param>
     public static BuildResult Build(SyntaxTree original, bool watch, bool expressions,
-        IReadOnlyDictionary<int, string>? breakConditions = null, bool calls = false)
+        IReadOnlyDictionary<int, string>? breakConditions = null, bool calls = false, bool overflow = false)
     {
         var notes = new List<string>();
         var compilation = CreateCompilation(original);
@@ -69,7 +71,7 @@ public static class CodeRunner
             return new BuildResult(null, new(), errors.Select(Format).ToList(), notes);
 
         var model = compilation.GetSemanticModel(original);
-        var opt = new InstrumentOptions { Watch = watch, Expressions = expressions, Calls = calls };
+        var opt = new InstrumentOptions { Watch = watch, Expressions = expressions, Calls = calls, Overflow = overflow };
         var conditionErrors = new Dictionary<int, string>();
         foreach (var (line, text) in breakConditions ?? new Dictionary<int, string>())
         {
@@ -90,10 +92,11 @@ public static class CodeRunner
                 ins = new Instrumenter(model, opt);
                 root = (CSharpSyntaxNode)ins.Visit(original.GetRoot())!;
             }
-            catch (Exception ex) when (opt.Expressions || opt.Calls || opt.Watch)
+            catch (Exception ex) when (opt.Expressions || opt.Overflow || opt.Calls || opt.Watch)
             {
                 notes.Add($"計装中のエラー（{ex.GetType().Name}）のため一部機能を無効にしました");
                 if (opt.Expressions) opt.Expressions = false;
+                else if (opt.Overflow) opt.Overflow = false;
                 else if (opt.Calls) opt.Calls = false;
                 else opt.Watch = false;
                 continue;
@@ -123,7 +126,8 @@ public static class CodeRunner
                 {
                     notes.Add($"制御フローグラフを作れませんでした（{ex.GetType().Name}）");
                 }
-                return new BuildResult(ms.ToArray(), ins.Map, new(), notes, ins.BreakConditionIds, conditionErrors, ins.Methods, flow);
+                return new BuildResult(ms.ToArray(), ins.Map, new(), notes, ins.BreakConditionIds, conditionErrors, ins.Methods, flow,
+                    ins.OverflowIds);
             }
 
             // エラーの場所から、原因になった Tracer.Expr / Tracer.Hit を探して外す
@@ -146,6 +150,13 @@ public static class CodeRunner
                     }
 
                     if (!ins.Map.TryGetValue(id, out var info)) continue;
+
+                    // オーバーフローの計装（OvAdd / OvAddTo など）が原因 → その式は調べない
+                    if (name.StartsWith("Ov"))
+                    {
+                        if (opt.NoOverflow.Add(info.Node)) { progressed = true; excluded++; }
+                        break;
+                    }
 
                     // 条件付きブレークポイントの条件が原因 → その場所では条件を使わない（ほかの場所で使えればよい）
                     bool inCondition = name == "BreakIf"
@@ -173,6 +184,11 @@ public static class CodeRunner
             {
                 opt.Expressions = false;
                 notes.Add("式の値の表示を無効にしました（計装後のコードがコンパイルできなかったため）");
+            }
+            else if (opt.Overflow)
+            {
+                opt.Overflow = false;
+                notes.Add("オーバーフロー探知機を無効にしました（計装後のコードがコンパイルできなかったため）");
             }
             else if (opt.Calls)
             {
