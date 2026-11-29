@@ -43,20 +43,20 @@ public sealed class CallTreeView : FrameworkElement
 
     private static readonly Typeface Face = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface BoldFace = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Brush CurrentFill = Palette.Freeze(Color.FromRgb(0xFF, 0xD5, 0x4F));
-    private static readonly Brush PathFill = Palette.Freeze(Color.FromRgb(0xFF, 0xF3, 0xC4));
-    private static readonly Brush ThrewFill = Palette.Freeze(Color.FromRgb(0xFF, 0xEB, 0xEE));
-    private static readonly Brush TextBrush = Palette.Freeze(Color.FromRgb(0x26, 0x32, 0x38));
-    private static readonly Brush SubBrush = Palette.Muted;
-    private static readonly Brush ResultBrush = Palette.Green;
-    private static readonly Brush RepeatBrush = Palette.Purple;
-    private static readonly Pen CurrentPen = Palette.Pen(Palette.CurrentStroke, 2.5);
-    private static readonly Pen PathPen = Palette.Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 1.5);
-    private static readonly Pen DonePen = Palette.Pen(Palette.Border, 1);
-    private static readonly Pen ThrewPen = Palette.Pen(Palette.Danger, 1.5);
-    private static readonly Pen EdgePen = Palette.Pen(Palette.GridLine, 1);
-    private static readonly Pen PathEdgePen = Palette.Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 2.5);
-    private static readonly Pen EllipsisPen = Palette.Pen(Palette.Axis, 1, dashed: true);
+    private static Brush CurrentFill => Palette.Pick(0xFFD54F, 0x8A6D1A);
+    private static Brush PathFill => Palette.Pick(0xFFF3C4, 0x3D3620);
+    private static Brush ThrewFill => Palette.Pick(0xFFEBEE, 0x4A2626);
+    private static Brush TextBrush => Palette.Pick(0x263238, 0xD4D4D4);
+    private static Brush SubBrush => Palette.Muted;
+    private static Brush ResultBrush => Palette.Green;
+    private static Brush RepeatBrush => Palette.Purple;
+    private static Pen CurrentPen => Palette.Pen(Palette.CurrentStroke, 2.5);
+    private static Pen PathPen => Palette.Pen(Palette.Pick(0xF9A825, 0xC9A227), 1.5);
+    private static Pen DonePen => Palette.Pen(Palette.Border, 1);
+    private static Pen ThrewPen => Palette.Pen(Palette.Danger, 1.5);
+    private static Pen EdgePen => Palette.Pen(Palette.GridLine, 1);
+    private static Pen PathEdgePen => Palette.Pen(Palette.Pick(0xF9A825, 0xC9A227), 2.5);
+    private static Pen EllipsisPen => Palette.Pen(Palette.Axis, 1, dashed: true);
 
     public void ShowMessage(string? message)
     {
@@ -211,7 +211,7 @@ public sealed class CallTreeView : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, Math.Max(ActualWidth, _size.Width), Math.Max(ActualHeight, _size.Height)));
+        dc.DrawRectangle(Palette.Background, null, new Rect(0, 0, Math.Max(ActualWidth, _size.Width), Math.Max(ActualHeight, _size.Height)));
         if (_roots.Count == 0)
         {
             Text(dc, _message ?? "メソッドの呼び出しがあると、ここに呼び出しの木を描きます（「変数ウォッチ」をオンにして実行）。",
@@ -237,7 +237,7 @@ public sealed class CallTreeView : FrameworkElement
         var rect = new Rect(n.X - n.BoxW / 2, n.Y, n.BoxW, BoxH);
         if (n.Index < 0)
         {
-            dc.DrawRoundedRectangle(Brushes.White, EllipsisPen, rect, 6, 6);
+            dc.DrawRoundedRectangle(Palette.Surface, EllipsisPen, rect, 6, 6);
             Text(dc, n.Label, rect.X, rect.Y + 12, 12, SubBrush, center: rect.Width);
             return;
         }
@@ -245,7 +245,7 @@ public sealed class CallTreeView : FrameworkElement
         var (fill, pen) = n.Current ? (CurrentFill, CurrentPen)
             : n.OnPath ? (PathFill, PathPen)
             : n.Threw ? (ThrewFill, ThrewPen)
-            : (Brushes.White, DonePen);
+            : (Palette.Surface, DonePen);
         dc.DrawRoundedRectangle(fill, pen, rect, 6, 6);
         Text(dc, n.Label, rect.X, rect.Y + 4, 12, TextBrush, bold: n.OnPath, center: rect.Width);
         Text(dc, n.Result, rect.X, rect.Y + 21, 11, n.Running ? SubBrush : n.Threw ? ThrewPen.Brush : ResultBrush, center: rect.Width);
@@ -254,7 +254,7 @@ public sealed class CallTreeView : FrameworkElement
         {
             var badge = new Rect(rect.Right - 14, rect.Y - 9, 30, 16);
             dc.DrawRoundedRectangle(RepeatBrush, null, badge, 8, 8);
-            Text(dc, $"×{n.Repeat}", badge.X, badge.Y + 1, 10, Brushes.White, bold: true, center: badge.Width);
+            Text(dc, $"×{n.Repeat}", badge.X, badge.Y + 1, 10, Palette.OnColor, bold: true, center: badge.Width);
         }
         if (n.Collapsed > 0)
             Text(dc, $"+{n.Collapsed:N0}", rect.X, rect.Bottom + 2, 10, SubBrush, center: rect.Width);

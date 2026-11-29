@@ -75,6 +75,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        var settings = LoadSettings();
         InitializeComponent();
         InitRecording();
         InitFlow();
@@ -124,6 +125,7 @@ public partial class MainWindow : Window
         Parse();
         UpdateSpeedText();
         StatusText.Text = "▶ 実行 で開始、⏭ ステップ で1つずつ、⏩ 早送り でブレークポイントまで飛ばします";
+        ApplySettings(settings);
     }
 
     // ================= 構文解析と表示 =================
@@ -377,7 +379,7 @@ public partial class MainWindow : Window
         thread.Start();
     }
 
-    private static readonly Brush ReadOnlySourceBrush = Palette.Freeze(Color.FromRgb(0xFA, 0xFA, 0xF5)); // 実行中は書き換えられない
+    private static Brush ReadOnlySourceBrush => Palette.Pick(0xFAFAF5, 0x252522); // 実行中は書き換えられない
 
     private void UpdateButtons()
     {
@@ -395,7 +397,7 @@ public partial class MainWindow : Window
         MeasureButton.IsEnabled = !busy;
         UpdateTimeline();
         SourceBox.IsReadOnly = busy;
-        SourceBox.Background = busy ? ReadOnlySourceBrush : Brushes.White;
+        SourceBox.Background = busy ? ReadOnlySourceBrush : Palette.Background;
     }
 
     // ================= 右側のタブ =================

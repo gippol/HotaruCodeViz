@@ -110,11 +110,11 @@ public partial class MainWindow
         "using", "virtual", "void", "volatile", "while", "get", "set", "init", "value", "var", "record",
     ];
 
-    private static readonly Brush GeneratedBrush = Palette.Freeze(Color.FromRgb(0xE6, 0x51, 0x00));
-    private static readonly Brush KeywordBrush = Palette.Blue;
-    private static readonly Brush StringBrush = Palette.Freeze(Color.FromRgb(0xA3, 0x15, 0x15));
-    private static readonly Brush CommentBrush = Palette.Green;
-    private static readonly Brush MarkBrush = Palette.CurrentLine;
+    private static Brush GeneratedBrush => Palette.Pick(0xE65100, 0xFFA05A);
+    private static Brush KeywordBrush => Palette.Blue;
+    private static Brush StringBrush => Palette.Pick(0xA31515, 0xD69D85);
+    private static Brush CommentBrush => Palette.Green;
+    private static Brush MarkBrush => Palette.CurrentLine;
 
     private void ShowLoweredText(string text)
     {

@@ -21,12 +21,6 @@ public partial class MainWindow
         var item = new TreeViewItem();
         if (nodeOrToken.AsNode() is { } node)
         {
-            var panel = MakeHeader(node.Kind().ToString(), SyntaxHelpers.Snippet(node), Palette.KindBrush(node), bold: true);
-            var valueLabel = new TextBlock { Foreground = Palette.Value, FontWeight = FontWeights.Bold };
-            if (_values.TryGetValue(node, out var v)) valueLabel.Text = "  → " + v;
-            panel.Children.Add(valueLabel);
-            _treeValueLabels[node] = valueLabel;
-            item.Header = panel;
             item.Tag = node;
             _items[node] = item;
             if (node.ChildNodesAndTokens().Count > 0)
@@ -34,11 +28,39 @@ public partial class MainWindow
         }
         else
         {
-            var token = nodeOrToken.AsToken();
-            item.Header = MakeHeader(token.Kind().ToString(), $"'{token.Text}'", Palette.Token, bold: false);
-            item.Tag = token;
+            item.Tag = nodeOrToken.AsToken();
         }
+        SetTreeHeader(item);
         return item;
+    }
+
+    /// <summary>項目の見出し（種類・コード・値）を今のテーマの色で作る。</summary>
+    private void SetTreeHeader(TreeViewItem item)
+    {
+        if (item.Tag is SyntaxNode node)
+        {
+            var panel = MakeHeader(node.Kind().ToString(), SyntaxHelpers.Snippet(node), Palette.KindBrush(node), bold: true);
+            var valueLabel = new TextBlock { Foreground = Palette.Value, FontWeight = FontWeights.Bold };
+            if (_values.TryGetValue(node, out var v)) valueLabel.Text = "  → " + v;
+            panel.Children.Add(valueLabel);
+            _treeValueLabels[node] = valueLabel;
+            item.Header = panel;
+        }
+        else if (item.Tag is SyntaxToken token)
+        {
+            item.Header = MakeHeader(token.Kind().ToString(), $"'{token.Text}'", Palette.Token, bold: false);
+        }
+    }
+
+    /// <summary>テーマを変えたとき：作ってある項目の見出しをすべて作り直す。</summary>
+    private void RecolorTree(ItemCollection items)
+    {
+        foreach (var item in items.OfType<TreeViewItem>())
+        {
+            if (ReferenceEquals(item.Tag, Placeholder)) continue;
+            SetTreeHeader(item);
+            RecolorTree(item.Items);
+        }
     }
 
     private void EnsureChildren(TreeViewItem item)

@@ -25,7 +25,7 @@ public partial class MainWindow
     /// <summary>今の実行で条件を差し込めた計装ポイント ID → 行。</summary>
     private Dictionary<int, int> _compiledConditionIds = new();
 
-    private static readonly Brush ConditionMarkBrush = Palette.Danger;
+    private static Brush ConditionMarkBrush => Palette.Danger;
 
     /// <summary>コンパイルに渡す条件（ブレークポイントがある行のものだけ）。</summary>
     private Dictionary<int, string> ActiveBreakConditions() =>
@@ -166,14 +166,14 @@ public partial class MainWindow
         };
         mark.Children.Add(new Ellipse
         {
-            Fill = pending ? Brushes.White : ConditionMarkBrush,
+            Fill = pending ? Palette.Background : ConditionMarkBrush,
             Stroke = ConditionMarkBrush,
             StrokeThickness = 1.5,
         });
         mark.Children.Add(new TextBlock
         {
             Text = text, FontSize = wide ? 8 : 10, FontWeight = FontWeights.Bold,
-            Foreground = pending ? ConditionMarkBrush : Brushes.White,
+            Foreground = pending ? ConditionMarkBrush : Palette.OnColor,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, -1, 0, 0),
         });
@@ -219,7 +219,7 @@ public sealed class ConditionDialog : Window
         var panel = new StackPanel { Margin = new Thickness(14), Width = 440 };
         panel.Children.Add(new TextBlock
         {
-            Text = lineText, FontFamily = CodeFont, Foreground = Brushes.DimGray,
+            Text = lineText, FontFamily = CodeFont, Foreground = Palette.SubText,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 8),
         });
 
@@ -233,13 +233,13 @@ public sealed class ConditionDialog : Window
         _box = new TextBox { Text = current ?? "", FontFamily = CodeFont, FontSize = 14, Padding = new Thickness(3) };
         _box.AutomationId("ConditionBox");
         panel.Children.Add(_box);
-        _error = new TextBlock { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        _error = new TextBlock { Foreground = Palette.Danger, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         _error.AutomationId("ConditionError");
         panel.Children.Add(_error);
         panel.Children.Add(new TextBlock
         {
             Text = "その場所で使える変数が使えます。空にすると条件を外します。条件を変えたときは、次の実行から有効になります。",
-            Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
+            Foreground = Palette.SubText, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
         });
 
         // ---- ヒットカウント
@@ -261,18 +261,18 @@ public sealed class ConditionDialog : Window
         {
             row.Children.Add(new TextBlock
             {
-                Text = $"（これまで {h:N0} 回）", Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center,
+                Text = $"（これまで {h:N0} 回）", Foreground = Palette.SubText, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0),
             });
         }
         panel.Children.Add(row);
-        _countError = new TextBlock { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        _countError = new TextBlock { Foreground = Palette.Danger, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         _countError.AutomationId("HitCountError");
         panel.Children.Add(_countError);
         panel.Children.Add(new TextBlock
         {
             Text = "ここに来た回数（条件があるときは、条件が true になった回数）で止まるかを決めます。実行中に変えてもすぐ効きます（回数はそのまま続きから数えます）。",
-            Foreground = Brushes.Gray, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
+            Foreground = Palette.SubText, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
         });
 
         _mode.SelectionChanged += (_, _) =>

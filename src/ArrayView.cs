@@ -50,23 +50,23 @@ public sealed class ArrayView : FrameworkElement
     private double BarAreaH => _items.Count > 1 ? 105 : 150;
     private static readonly Typeface Face = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface BoldFace = new(new FontFamily("Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Brush TextBrush = Palette.Text;
-    private static readonly Brush SubTextBrush = Palette.SubText;
-    private static readonly Brush BarBrush = Palette.Freeze(Color.FromRgb(0x90, 0xA4, 0xAE));
-    private static readonly Brush ChangedBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xA7, 0x26));
-    private static readonly Brush InfBrush = Palette.Freeze(Color.FromRgb(0xE0, 0xE0, 0xE0));
-    private static readonly Brush TrueBrush = Palette.Freeze(Color.FromRgb(0x66, 0xBB, 0x6A));
-    private static readonly Brush FalseBrush = Palette.Freeze(Color.FromRgb(0xEE, 0xEE, 0xEE));
-    private static readonly Brush WallBrush = Palette.Freeze(Color.FromRgb(0x45, 0x5A, 0x64));
-    private static readonly Pen GridPen = Palette.Pen(Palette.GridLine, 1);
-    private static readonly Pen AxisPen = Palette.Pen(Palette.Axis, 1);
-    private static readonly Pen ChangedPen = Palette.Pen(Palette.ChangedStroke, 2);
+    private static Brush TextBrush => Palette.Text;
+    private static Brush SubTextBrush => Palette.SubText;
+    private static Brush BarBrush => Palette.Pick(0x90A4AE, 0x607D8B);
+    private static Brush ChangedBrush => Palette.Pick(0xFFA726, 0xE68A00);
+    private static Brush InfBrush => Palette.Pick(0xE0E0E0, 0x3A3A3A);
+    private static Brush TrueBrush => Palette.Pick(0x66BB6A, 0x3E8E41);
+    private static Brush FalseBrush => Palette.Pick(0xEEEEEE, 0x333333);
+    private static Brush WallBrush => Palette.Pick(0x455A64, 0x78909C);
+    private static Pen GridPen => Palette.Pen(Palette.GridLine, 1);
+    private static Pen AxisPen => Palette.Pen(Palette.Axis, 1);
+    private static Pen ChangedPen => Palette.Pen(Palette.ChangedStroke, 2);
 
     private static readonly Brush[] PointerBrushes =
     {
-        Palette.Freeze(Color.FromRgb(0xE5, 0x39, 0x35)), Palette.Freeze(Color.FromRgb(0x1E, 0x88, 0xE5)),
-        Palette.Freeze(Color.FromRgb(0x43, 0xA0, 0x47)), Palette.Freeze(Color.FromRgb(0x8E, 0x24, 0xAA)),
-        Palette.Freeze(Color.FromRgb(0xF4, 0x51, 0x1E)), Palette.Freeze(Color.FromRgb(0x00, 0x89, 0x7B)),
+        Palette.Pick(0xE53935, 0xE53935), Palette.Pick(0x1E88E5, 0x1E88E5),
+        Palette.Pick(0x43A047, 0x43A047), Palette.Pick(0x8E24AA, 0x8E24AA),
+        Palette.Pick(0xF4511E, 0xF4511E), Palette.Pick(0x00897B, 0x00897B),
     };
 
     /// <summary>1次元で ▲ を付ける「添字っぽい」変数名。</summary>
@@ -179,7 +179,7 @@ public sealed class ArrayView : FrameworkElement
         return age;
     }
 
-    private static readonly Brush RecentBrush = Palette.ChangedBack;
+    private static Brush RecentBrush => Palette.ChangedBack;
 
     // ======================= レイアウト =======================
 
@@ -246,7 +246,7 @@ public sealed class ArrayView : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ContentWidth;
-        dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, ActualWidth, ActualHeight));
+        dc.DrawRectangle(Palette.Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
         double y = Pad;
 
         if (_message is not null)
@@ -326,7 +326,7 @@ public sealed class ArrayView : FrameworkElement
                 double y1 = baseY - v * scale;
                 rect = new Rect(cx, Math.Min(y1, baseY), barW, Math.Max(1, Math.Abs(baseY - y1)));
                 var fill = changed ? ChangedBrush
-                    : level == 1 ? Palette.Freeze(Color.FromRgb(0xFF, 0xCC, 0x80))
+                    : level == 1 ? Palette.Pick(0xFFCC80, 0x8A5A1A)
                     : pointed.Contains(i) ? Lighten(pointers.First(p => p.Index == i).Brush)
                     : BarBrush;
                 dc.DrawRectangle(fill, null, rect);
@@ -435,17 +435,17 @@ public sealed class ArrayView : FrameworkElement
             case CellKind.Bool:
                 fill = v != 0 ? TrueBrush : FalseBrush;
                 text = v != 0 ? "T" : "";
-                textBrush = Brushes.White;
+                textBrush = Palette.OnColor;
                 break;
             case CellKind.Char:
                 char ch = (char)v;
                 fill = ch switch
                 {
                     '#' => WallBrush,
-                    '.' or ' ' => Brushes.White,
+                    '.' or ' ' => Palette.Background,
                     _ => CharBrush(ch),
                 };
-                if (ch == '#') textBrush = Brushes.White;
+                if (ch == '#') textBrush = Palette.OnColor;
                 text = ch == ' ' ? "␣" : ch.ToString();
                 break;
             default:
@@ -458,7 +458,7 @@ public sealed class ArrayView : FrameworkElement
                 {
                     double t = max > min ? (v - min) / (max - min) : 0.5;
                     fill = HeatBrush(t);
-                    if (t > 0.6) textBrush = Brushes.White;
+                    if (t > 0.6) textBrush = Palette.OnColor;
                     text = Format(v);
                 }
                 break;
@@ -477,36 +477,38 @@ public sealed class ArrayView : FrameworkElement
         }
     }
 
-    private static readonly Dictionary<int, Brush> HeatCache = new();
+    private static readonly Dictionary<(int, bool), Brush> HeatCache = new();
 
     private static Brush HeatBrush(double t)
     {
         int key = (int)Math.Round(Math.Clamp(t, 0, 1) * 40);
-        if (HeatCache.TryGetValue(key, out var b)) return b;
+        if (HeatCache.TryGetValue((key, Palette.IsDark), out var b)) return b;
         double k = key / 40.0;
-        // 白 → 青
-        var color = Color.FromRgb((byte)(255 - k * 225), (byte)(255 - k * 160), (byte)(255 - k * 30));
-        return HeatCache[key] = Palette.Freeze(color);
+        // 明るいテーマは白 → 青、暗いテーマは地の色 → 青
+        var color = Palette.IsDark
+            ? Color.FromRgb((byte)(0x26 + k * (0x1E - 0x26)), (byte)(0x26 + k * (0x6A - 0x26)), (byte)(0x2A + k * (0xC8 - 0x2A)))
+            : Color.FromRgb((byte)(255 - k * 225), (byte)(255 - k * 160), (byte)(255 - k * 30));
+        return HeatCache[(key, Palette.IsDark)] = Palette.Freeze(color);
     }
 
-    private static readonly Dictionary<char, Brush> CharCache = new();
+    private static readonly Dictionary<(char, bool), Brush> CharCache = new();
 
     private static Brush CharBrush(char ch)
     {
-        if (CharCache.TryGetValue(ch, out var b)) return b;
+        if (CharCache.TryGetValue((ch, Palette.IsDark), out var b)) return b;
         Color color = ch switch
         {
-            'S' or 's' => Color.FromRgb(0xA5, 0xD6, 0xA7),
-            'G' or 'g' => Color.FromRgb(0xEF, 0x9A, 0x9A),
+            'S' or 's' => Palette.PickColor(0xA5D6A7, 0x2E6B32),
+            'G' or 'g' => Palette.PickColor(0xEF9A9A, 0x8A3030),
             _ => FromHue(ch * 47 % 360),
         };
-        return CharCache[ch] = Palette.Freeze(color);
+        return CharCache[(ch, Palette.IsDark)] = Palette.Freeze(color);
     }
 
     private static Color FromHue(double hue)
     {
-        // 淡い色（彩度低め・明度高め）
-        double c = 0.35, x = c * (1 - Math.Abs(hue / 60 % 2 - 1)), m = 0.6;
+        // 淡い色（彩度低め・明度高め）。暗いテーマでは明度を下げて、明るい文字が読めるようにする
+        double c = 0.35, x = c * (1 - Math.Abs(hue / 60 % 2 - 1)), m = Palette.IsDark ? 0.12 : 0.6;
         var (r, g, b) = hue switch
         {
             < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), < 180 => (0.0, c, x),
@@ -518,8 +520,10 @@ public sealed class ArrayView : FrameworkElement
     private static Brush Lighten(Brush brush)
     {
         if (brush is not SolidColorBrush sb) return brush;
+        // 地の色へ 35% 寄せる（明るいテーマでは淡く、暗いテーマでは沈んだ色になる）
         var c = sb.Color;
-        return Palette.Freeze(Color.FromRgb((byte)(c.R + (255 - c.R) * 0.35), (byte)(c.G + (255 - c.G) * 0.35), (byte)(c.B + (255 - c.B) * 0.35)));
+        var bg = ((SolidColorBrush)Palette.Background).Color;
+        return Palette.Freeze(Color.FromRgb((byte)(c.R + (bg.R - c.R) * 0.35), (byte)(c.G + (bg.G - c.G) * 0.35), (byte)(c.B + (bg.B - c.B) * 0.35)));
     }
 
     private static string Format(double v) =>
