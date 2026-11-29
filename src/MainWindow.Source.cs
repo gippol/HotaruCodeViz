@@ -103,9 +103,9 @@ public partial class MainWindow
     private void DrawGutterLater() =>
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, DrawGutter);
 
-    private static readonly Brush BreakpointBrush = Palette.Danger;
-    private static readonly Brush CurrentLineBrush = Palette.CurrentLine;
-    private static readonly Brush LineNumberBrush = Palette.Muted;
+    private static Brush BreakpointBrush => Palette.Danger;
+    private static Brush CurrentLineBrush => Palette.CurrentLine;
+    private static Brush LineNumberBrush => Palette.Muted;
 
     private void DrawGutter()
     {

@@ -243,7 +243,7 @@ public sealed class SyntaxGraph
         panel.Children.Add(snippet);
         panel.Children.Add(valueText);
 
-        var normal = n.Collapsed ? Palette.CollapsedBack : Brushes.White;
+        var normal = n.Collapsed ? Palette.CollapsedBack : Palette.Surface;
         var border = new Border
         {
             Width = n.Width, Height = NodeHeight,

@@ -86,7 +86,7 @@ public sealed class ScreenRecorder
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, _target.ActualWidth, _target.ActualHeight));
+            dc.DrawRectangle(Palette.Background, null, new Rect(0, 0, _target.ActualWidth, _target.ActualHeight));
             dc.DrawRectangle(new VisualBrush(_target), null, new Rect(0, 0, _target.ActualWidth, _target.ActualHeight));
         }
         rtb.Render(visual);

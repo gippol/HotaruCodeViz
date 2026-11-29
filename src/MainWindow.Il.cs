@@ -27,13 +27,13 @@ public partial class MainWindow
     private readonly Dictionary<int, ListBoxItem> _ilItems = new();
     private bool _ilSyncingList;
 
-    private static readonly Brush IlRangeBrush = Palette.CurrentBack;
-    private static readonly Brush IlDoneBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xEC, 0xB3));
-    private static readonly Brush IlCurrentBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xCA, 0x28));
-    private static readonly Brush IlHeaderBrush = Palette.Green;
-    private static readonly Brush IlPushBrush = Palette.Freeze(Color.FromRgb(0x43, 0xA0, 0x47));
-    private static readonly Brush IlBoxBrush = Palette.VisitedBack;
-    private static readonly Brush IlBoxBorderBrush = Palette.VisitedStroke;
+    private static Brush IlRangeBrush => Palette.CurrentBack;
+    private static Brush IlDoneBrush => Palette.Pick(0xFFECB3, 0x4A4020);
+    private static Brush IlCurrentBrush => Palette.Pick(0xFFCA28, 0x7A6010);
+    private static Brush IlHeaderBrush => Palette.Green;
+    private static Brush IlPushBrush => Palette.Pick(0x43A047, 0x66BB6A);
+    private static Brush IlBoxBrush => Palette.VisitedBack;
+    private static Brush IlBoxBorderBrush => Palette.VisitedStroke;
 
     private bool IlTabVisible => ViewTabs.SelectedItem == IlTab;
 
@@ -253,14 +253,14 @@ public partial class MainWindow
         var step = _ilPos >= 0 ? _ilSteps[_ilPos] : null;
         var stack = step?.Stack ?? [];
         if (stack.Count == 0)
-            IlStackPanel.Children.Add(new TextBlock { Text = "（空）", Foreground = Brushes.Gray, Margin = new Thickness(4) });
+            IlStackPanel.Children.Add(new TextBlock { Text = "（空）", Foreground = Palette.SubText, Margin = new Thickness(4) });
         for (int k = stack.Count - 1; k >= 0; k--)
         {
             var v = stack[k];
             bool pushed = step is not null && k >= stack.Count - step.Pushed.Count;
             var box = new Border
             {
-                Background = pushed ? Palette.Freeze(Color.FromRgb(0xE8, 0xF5, 0xE9)) : IlBoxBrush,
+                Background = pushed ? Palette.Pick(0xE8F5E9, 0x1E3A22) : IlBoxBrush,
                 BorderBrush = pushed ? IlPushBrush : IlBoxBorderBrush,
                 BorderThickness = new Thickness(pushed ? 2 : 1),
                 CornerRadius = new CornerRadius(4),

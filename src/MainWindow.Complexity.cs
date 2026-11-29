@@ -28,9 +28,9 @@ public partial class MainWindow
     private readonly ObservableCollection<MeasureRow> _measureRows = new();
     private readonly List<(long N, long Steps, double Seconds)> _measurePoints = new();
 
-    private static readonly Brush NeverRunBrush = Palette.Freeze(Color.FromArgb(70, 0x90, 0x90, 0x90));
-    private static readonly Brush HeatLabelBack = Palette.Freeze(Color.FromArgb(200, 255, 255, 255));
-    private static readonly Brush HeatLabelText = Palette.Freeze(Color.FromRgb(0x6D, 0x4C, 0x41));
+    private static Brush NeverRunBrush => Palette.PickArgb(0x46909090, 0x46000000);
+    private static Brush HeatLabelBack => Palette.PickArgb(0xC8FFFFFF, 0xC81E1E1E);
+    private static Brush HeatLabelText => Palette.Pick(0x6D4C41, 0xD7B49E);
 
     private void InitComplexity()
     {
@@ -388,8 +388,8 @@ public partial class MainWindow
         double X(double n) => left + (Math.Log10(n) - x0) / (x1 - x0) * (w - left - right);
         double Y(double s) => h - bottom - (Math.Log10(s) - y0) / (y1 - y0) * (h - top - bottom);
 
-        var grid = Palette.Freeze(Color.FromRgb(0xEE, 0xEE, 0xEE));
-        var axis = Palette.Freeze(Color.FromRgb(0x9E, 0x9E, 0x9E));
+        var grid = Palette.Pick(0xEEEEEE, 0x333333);
+        var axis = Palette.Pick(0x9E9E9E, 0x7A7A7A);
         for (double k = x0; k <= x1; k++)
         {
             double x = X(Math.Pow(10, k));

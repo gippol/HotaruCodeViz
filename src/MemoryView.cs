@@ -207,28 +207,28 @@ public sealed class MemoryView : FrameworkElement
     private static readonly Typeface BoldFace = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     private static readonly Typeface LabelFace = new(new FontFamily("Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
-    private static readonly Brush TextBrush = Palette.Text;
-    private static readonly Brush SubTextBrush = Palette.SubText;
-    private static readonly Brush NameBrush = Palette.Blue;
-    private static readonly Brush ValueBrush = Palette.Orange;
-    private static readonly Brush FrameHeader = Palette.HeaderBack;
-    private static readonly Brush CurrentHeader = Palette.CurrentHeader;
-    private static readonly Brush StaticHeader = Palette.Freeze(Color.FromRgb(0xE1, 0xF5, 0xFE));
-    private static readonly Brush HeapHeader = Palette.Freeze(Color.FromRgb(0xE8, 0xEA, 0xF6));
-    private static readonly Brush GhostBack = Palette.GhostBack;
-    private static readonly Brush ChangedBack = Palette.ChangedBack;
-    private static readonly Brush AliasBrush = Palette.Purple;
-    private static readonly Brush NewBrush = Palette.Green;
-    private static readonly Brush RefDot = Palette.Freeze(Color.FromRgb(0x54, 0x6E, 0x7A));
-    private static readonly Brush ArrowBrush = Palette.Freeze(Color.FromRgb(0x78, 0x90, 0x9C));
-    private static readonly Brush ChangedArrowBrush = Palette.ChangedStroke;
-    private static readonly Pen BoxPen = Palette.Pen(Palette.Border, 1);
-    private static readonly Pen CurrentPen = Palette.Pen(Palette.CurrentStroke, 2);
-    private static readonly Pen NewPen = Palette.Pen(NewBrush, 2);
-    private static readonly Pen GhostPen = Palette.Pen(Palette.GhostStroke, 1, dashed: true);
-    private static readonly Pen RowPen = Palette.Pen(Palette.HeaderBack, 1);
-    private static readonly Pen ArrowPen = Palette.Pen(ArrowBrush, 1.4);
-    private static readonly Pen ChangedArrowPen = Palette.Pen(ChangedArrowBrush, 2.2);
+    private static Brush TextBrush => Palette.Text;
+    private static Brush SubTextBrush => Palette.SubText;
+    private static Brush NameBrush => Palette.Blue;
+    private static Brush ValueBrush => Palette.Orange;
+    private static Brush FrameHeader => Palette.HeaderBack;
+    private static Brush CurrentHeader => Palette.CurrentHeader;
+    private static Brush StaticHeader => Palette.Pick(0xE1F5FE, 0x1E3440);
+    private static Brush HeapHeader => Palette.Pick(0xE8EAF6, 0x2A2D45);
+    private static Brush GhostBack => Palette.GhostBack;
+    private static Brush ChangedBack => Palette.ChangedBack;
+    private static Brush AliasBrush => Palette.Purple;
+    private static Brush NewBrush => Palette.Green;
+    private static Brush RefDot => Palette.Pick(0x546E7A, 0x90A4AE);
+    private static Brush ArrowBrush => Palette.Pick(0x78909C, 0x7F96A3);
+    private static Brush ChangedArrowBrush => Palette.ChangedStroke;
+    private static Pen BoxPen => Palette.Pen(Palette.Border, 1);
+    private static Pen CurrentPen => Palette.Pen(Palette.CurrentStroke, 2);
+    private static Pen NewPen => Palette.Pen(NewBrush, 2);
+    private static Pen GhostPen => Palette.Pen(Palette.GhostStroke, 1, dashed: true);
+    private static Pen RowPen => Palette.Pen(Palette.HeaderBack, 1);
+    private static Pen ArrowPen => Palette.Pen(ArrowBrush, 1.4);
+    private static Pen ChangedArrowPen => Palette.Pen(ChangedArrowBrush, 2.2);
 
     private double Dip => VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
@@ -442,7 +442,7 @@ public sealed class MemoryView : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         _scene ??= BuildScene();
-        dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, Math.Max(ActualWidth, _scene.Size.Width), Math.Max(ActualHeight, _scene.Size.Height)));
+        dc.DrawRectangle(Palette.Background, null, new Rect(0, 0, Math.Max(ActualWidth, _scene.Size.Width), Math.Max(ActualHeight, _scene.Size.Height)));
 
         if (_shot is null)
         {
@@ -476,7 +476,7 @@ public sealed class MemoryView : FrameworkElement
 
         bool ghost = box.Kind == BoxKind.Ghost;
         var pen = ghost ? GhostPen : box.Current ? CurrentPen : box.IsNew ? NewPen : BoxPen;
-        dc.DrawRoundedRectangle(ghost ? GhostBack : Brushes.White, pen, r, 4, 4);
+        dc.DrawRoundedRectangle(ghost ? GhostBack : Palette.Surface, pen, r, 4, 4);
 
         var headerBrush = ghost ? GhostBack : box.Kind switch
         {
@@ -497,7 +497,7 @@ public sealed class MemoryView : FrameworkElement
         {
             foreach (var row in box.Rows)
             {
-                dc.DrawRectangle(row.Changed ? ChangedBack : Brushes.White, BoxPen, row.Rect);
+                dc.DrawRectangle(row.Changed ? ChangedBack : Palette.Surface, BoxPen, row.Rect);
                 var v = Text(row.Text, FontSize, valueBrush);
                 dc.DrawText(v, new Point(row.Rect.Left + (row.Rect.Width - v.Width) / 2, row.Rect.Top + 4));
                 var idx = Text(row.Name.Trim('[', ']'), 10, SubTextBrush);
@@ -540,7 +540,7 @@ public sealed class MemoryView : FrameworkElement
 
     private double DrawBadge(DrawingContext dc, string text, double right, double top, Brush brush)
     {
-        var t = Text(text, SmallSize, Brushes.White, face: LabelFace);
+        var t = Text(text, SmallSize, Palette.OnColor, face: LabelFace);
         var rect = new Rect(right - t.Width - 10, top, t.Width + 10, 15);
         dc.DrawRoundedRectangle(brush, null, rect, 7, 7);
         dc.DrawText(t, new Point(rect.Left + 5, top));

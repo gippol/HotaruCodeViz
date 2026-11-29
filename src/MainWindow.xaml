@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:HotaruCodeViz"
         Title="HotaruCodeViz" Height="920" Width="1550"
         Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
-    <DockPanel x:Name="RootPanel" Background="White">
+    <DockPanel x:Name="RootPanel" Background="{DynamicResource WindowBack}">
         <ToolBar DockPanel.Dock="Top" ToolBarTray.IsLocked="True">
             <Button x:Name="RunButton" Content="▶ 実行" Click="Run_Click" Padding="10,3" FontSize="14"
                     ToolTip="1歩ずつ光らせながら実行（一時停止中なら再開）"/>
@@ -13,44 +13,44 @@
             <Button x:Name="PauseButton" Content="⏸ 一時停止" Click="Pause_Click" IsEnabled="False" Padding="10,3" FontSize="14"/>
             <Button x:Name="StepButton" Content="⏭ ステップ" Click="Step_Click" Padding="10,3" FontSize="14"/>
             <Button x:Name="StopButton" Content="⏹ 停止" Click="Stop_Click" IsEnabled="False" Padding="10,3" FontSize="14"/>
-            <Separator/>
+            <Separator x:Name="SampleSep"/>
             <TextBlock Text="📚 図鑑" VerticalAlignment="Center" Margin="4,0" FontSize="14"/>
             <ComboBox x:Name="SampleCombo" Width="170" VerticalAlignment="Center" SelectionChanged="SampleCombo_SelectionChanged"
                       ToolTip="アルゴリズムのサンプルを読み込む（コードと入力が入れ替わります）"/>
-            <Separator/>
+            <Separator x:Name="SpeedSep"/>
             <TextBlock Text="待ち時間" VerticalAlignment="Center" Margin="8,0,4,0"/>
             <Slider x:Name="SpeedSlider" Width="150" Minimum="0" Maximum="1500" Value="400"
                     VerticalAlignment="Center" IsMoveToPointEnabled="True"
                     ValueChanged="SpeedSlider_ValueChanged"/>
             <TextBlock x:Name="SpeedText" Width="70" VerticalAlignment="Center" Margin="6,0"/>
-            <Separator/>
-            <CheckBox x:Name="WatchCheck" Content="変数ウォッチ" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+            <Separator x:Name="OptionSep"/>
+            <CheckBox MinWidth="0" x:Name="WatchCheck" Content="変数ウォッチ" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="次の実行から有効"/>
-            <CheckBox x:Name="ExprCheck" Content="式の値" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+            <CheckBox MinWidth="0" x:Name="ExprCheck" Content="式の値" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="a + b → 7 のように式ごとに光らせる（次の実行から有効）"/>
-            <CheckBox x:Name="OverflowCheck" Content="💥 オーバーフロー" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+            <CheckBox MinWidth="0" x:Name="OverflowCheck" Content="💥 オーバーフロー" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="int / long の + - * と += -= *= が範囲を超えたら、赤く光らせて止める（場所ごとに最初の 1 回だけ。次の実行から有効）"/>
-            <CheckBox x:Name="SoundCheck" Content="🔊 音" IsChecked="False" VerticalAlignment="Center" Margin="6,0,2,0"
+            <CheckBox MinWidth="0" x:Name="SoundCheck" Content="🔊 音" IsChecked="False" VerticalAlignment="Center" Margin="6,0,2,0"
                       Checked="SoundCheck_Changed" Unchecked="SoundCheck_Changed"
                       ToolTip="実行を音で聴く：高さ＝行番号（ペンタトニック）、再帰が深いほど高く、true は明るい音・false は「ぽん」と下がる音、return はベル"/>
             <Slider x:Name="VolumeSlider" Width="70" Minimum="0" Maximum="100" Value="50" VerticalAlignment="Center"
                     IsMoveToPointEnabled="True" ValueChanged="VolumeSlider_ValueChanged" ToolTip="音量"/>
-            <Separator/>
-            <CheckBox x:Name="RecordCheck" Content="記録" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+            <Separator x:Name="SoundSep"/>
+            <CheckBox MinWidth="0" x:Name="RecordCheck" Content="記録" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="巻き戻し用に、直近 10 万ステップの値を記録する（早送りは少し遅くなる。次の実行から有効）"/>
-            <CheckBox x:Name="HeatmapCheck" Content="ヒートマップ" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
+            <CheckBox MinWidth="0" x:Name="HeatmapCheck" Content="ヒートマップ" IsChecked="True" VerticalAlignment="Center" Margin="6,0"
                       ToolTip="行ごとの実行回数を色で表示（灰色は一度も実行されなかった行）"
                       Checked="HeatmapCheck_Changed" Unchecked="HeatmapCheck_Changed"/>
-            <Separator/>
+            <Separator x:Name="RecordSep"/>
             <Button x:Name="RecordVideoButton" Content="⏺ 録画" Click="RecordVideo_Click" Padding="8,3" FontSize="14"
                     ToolTip="ウィンドウを録画して GIF にする（ffmpeg があれば MP4 も。🔊 音がオンなら音付き）。保存先：ビデオ\HotaruCodeViz"/>
             <Button x:Name="RecordAudioButton" Content="🎙 録音" Click="RecordAudio_Click" Padding="8,3" FontSize="14"
                     ToolTip="鳴っている音を WAV に録音する（🔊 音をオンにして使う）。保存先：ビデオ\HotaruCodeViz"/>
-            <TextBlock x:Name="RecordingText" VerticalAlignment="Center" Margin="6,0" Foreground="#C62828" FontWeight="Bold"/>
+            <TextBlock x:Name="RecordingText" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource AlertText}" FontWeight="Bold"/>
         </ToolBar>
 
         <!-- 巻き戻し（タイムライン） -->
-        <Border DockPanel.Dock="Top" Background="#F4F6FB" BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="8,3">
+        <Border x:Name="TimelineBar" DockPanel.Dock="Top" Background="{DynamicResource PanelBack}" BorderBrush="{DynamicResource SplitterBack}" BorderThickness="0,0,0,1" Padding="8,3">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="🕰 巻き戻し" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
                 <Button x:Name="HistFirstButton" DockPanel.Dock="Left" Content="⏮" Click="HistFirst_Click" Padding="8,1" ToolTip="記録の最初へ"/>
@@ -58,7 +58,7 @@
                 <Button x:Name="HistForwardButton" DockPanel.Dock="Left" Content="▶" Click="HistForward_Click" Padding="8,1" ToolTip="1歩進む（F8）。最新で一時停止中なら、実際に1歩実行する"/>
                 <Button x:Name="HistLatestButton" DockPanel.Dock="Left" Content="⏭ 最新" Click="HistLatest_Click" Padding="8,1" Margin="2,0,10,0" ToolTip="最新のステップへ"/>
                 <TextBlock x:Name="HistoryText" DockPanel.Dock="Right" Width="420" VerticalAlignment="Center" Margin="10,0,0,0"
-                           FontFamily="Consolas" Foreground="#555" Text="実行すると、ここで過去のステップに戻れます"/>
+                           FontFamily="Consolas" Foreground="{DynamicResource LabelText}" Text="実行すると、ここで過去のステップに戻れます"/>
                 <Slider x:Name="TimelineSlider" Minimum="0" Maximum="0" VerticalAlignment="Center" IsEnabled="False"
                         IsMoveToPointEnabled="True" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1"
                         ValueChanged="Timeline_ValueChanged"/>
@@ -66,6 +66,17 @@
         </Border>
 
         <StatusBar DockPanel.Dock="Bottom">
+            <!-- 右端：表示の切り替え（かんたんモードでも消さない） -->
+            <StatusBarItem DockPanel.Dock="Right">
+                <StackPanel Orientation="Horizontal">
+                    <CheckBox MinWidth="0" x:Name="EasyCheck" Content="🔰 かんたん" VerticalAlignment="Center" Margin="6,0"
+                              Checked="EasyCheck_Changed" Unchecked="EasyCheck_Changed"
+                              ToolTip="ボタンとタブを絞って、ソース・変数ウォッチ・配列だけにする（はじめての人向け）"/>
+                    <CheckBox MinWidth="0" x:Name="DarkCheck" Content="🌙 ダーク" VerticalAlignment="Center" Margin="6,0"
+                              Checked="DarkCheck_Changed" Unchecked="DarkCheck_Changed"
+                              ToolTip="暗い色の画面にする（夜にまぶしくない）"/>
+                </StackPanel>
+            </StatusBarItem>
             <TextBlock x:Name="StatusText" FontFamily="Consolas" FontSize="13"/>
         </StatusBar>
 
@@ -83,12 +94,12 @@
 
             <!-- ソース -->
             <DockPanel Grid.Row="0" Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top" Margin="6,4" Foreground="#555">
+                <TextBlock DockPanel.Dock="Top" Margin="6,4" Foreground="{DynamicResource LabelText}">
                     <Run Text="ソースコード（競技プログラミングに提出するコードを貼り付け）"/>
-                    <Run Text="　● 行番号をクリック or F9 でブレークポイント（右クリック or Shift+F9 で条件付き）" Foreground="#C62828"/>
+                    <Run Text="　● 行番号をクリック or F9 でブレークポイント（右クリック or Shift+F9 で条件付き）" Foreground="{DynamicResource AlertText}"/>
                 </TextBlock>
                 <!-- 行番号とブレークポイントの欄 -->
-                <Canvas x:Name="Gutter" DockPanel.Dock="Left" Width="54" Background="#F3F3F3" ClipToBounds="True"
+                <Canvas x:Name="Gutter" DockPanel.Dock="Left" Width="54" Background="{DynamicResource GutterBack}" ClipToBounds="True"
                         Cursor="Hand" MouseLeftButtonDown="Gutter_MouseLeftButtonDown"
                         MouseRightButtonUp="Gutter_MouseRightButtonUp"/>
                 <Grid>
@@ -108,11 +119,11 @@
                 </Grid>
             </DockPanel>
 
-            <GridSplitter Grid.Row="0" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+            <GridSplitter Grid.Row="0" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
 
             <!-- 構文木 -->
             <TabControl Grid.Row="0" Grid.Column="2" x:Name="ViewTabs" SelectionChanged="ViewTabs_SelectionChanged">
-                <TabItem Header="グラフ">
+                <TabItem x:Name="GraphTab" Header="グラフ">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,4">
                             <RadioButton x:Name="FocusRadio" Content="実行中の文だけ" GroupName="GraphMode" IsChecked="True"
@@ -123,20 +134,20 @@
                             <Slider x:Name="ZoomSlider" Width="150" Minimum="15" Maximum="300" Value="100"
                                     VerticalAlignment="Center" ValueChanged="ZoomSlider_ValueChanged"/>
                             <TextBlock x:Name="ZoomText" Text="100%" Width="45" VerticalAlignment="Center" Margin="4,0"/>
-                            <TextBlock Text="Ctrl+ホイールで拡大縮小・ドラッグで移動・クリックでソースを選択" Foreground="#888"
+                            <TextBlock Text="Ctrl+ホイールで拡大縮小・ドラッグで移動・クリックでソースを選択" Foreground="{DynamicResource HintText}"
                                        VerticalAlignment="Center" Margin="12,0"/>
                         </StackPanel>
                         <ScrollViewer x:Name="GraphScroll" HorizontalScrollBarVisibility="Auto"
-                                      VerticalScrollBarVisibility="Auto" Background="#FAFAFA"/>
+                                      VerticalScrollBarVisibility="Auto" Background="{DynamicResource CanvasBack}"/>
                     </DockPanel>
                 </TabItem>
                 <TabItem x:Name="TreeTab" Header="ツリー">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="6,4" Foreground="#555">
-                            <Run Text="■ ステートメント" Foreground="#1565C0"/>
-                            <Run Text="■ 式" Foreground="#8E24AA"/>
-                            <Run Text="■ 宣言" Foreground="#2E7D32"/>
-                            <Run Text="■ トークン" Foreground="#9E9E9E"/>
+                        <TextBlock DockPanel.Dock="Top" Margin="6,4" Foreground="{DynamicResource LabelText}">
+                            <Run Text="■ ステートメント" Foreground="{DynamicResource StatementText}"/>
+                            <Run Text="■ 式" Foreground="{DynamicResource ExpressionText}"/>
+                            <Run Text="■ 宣言" Foreground="{DynamicResource DeclarationText}"/>
+                            <Run Text="■ トークン" Foreground="{DynamicResource TokenText}"/>
                         </TextBlock>
                         <TreeView x:Name="AstView" FontFamily="Consolas" FontSize="13"
                                   SelectedItemChanged="AstView_SelectedItemChanged"/>
@@ -147,13 +158,13 @@
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4">
                             <TextBlock Text="メソッド" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <ComboBox x:Name="FlowGraphCombo" MinWidth="220" SelectionChanged="FlowGraphCombo_SelectionChanged"/>
-                            <CheckBox x:Name="FlowFollowCheck" Content="実行中のメソッドを追う" IsChecked="True"
+                            <CheckBox MinWidth="0" x:Name="FlowFollowCheck" Content="実行中のメソッドを追う" IsChecked="True"
                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="#888" FontSize="11.5"
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="{DynamicResource HintText}" FontSize="11.5"
                                    Text="箱＝基本ブロック（途中で分かれも合流もしない処理）、◆＝分岐の条件、左を回る矢印＝ループで戻る。黄色＝今実行中、青＝通った（太いほど多い）、オレンジ＝今のブロックへ来た道筋、灰色の点線＝到達できないコード。箱をクリックするとソースを選びます。"/>
-                        <TextBlock x:Name="FlowInfo" DockPanel.Dock="Top" Margin="8,2,8,6" TextWrapping="Wrap" Foreground="#555"/>
-                        <ScrollViewer x:Name="FlowScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="White">
+                        <TextBlock x:Name="FlowInfo" DockPanel.Dock="Top" Margin="8,2,8,6" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"/>
+                        <ScrollViewer x:Name="FlowScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DiagramBack}">
                             <local:FlowView x:Name="FlowPanel"/>
                         </ScrollViewer>
                     </DockPanel>
@@ -167,9 +178,9 @@
                                 <ComboBoxItem Content="Debug（最適化なし：このアプリで実行するとき）"/>
                             </ComboBox>
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="#888" FontSize="11.5"
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="{DynamicResource HintText}" FontSize="11.5"
                                    Text="C# のコンパイラは、foreach・ラムダ・yield・async・$&quot;…&quot; などの便利な書き方（糖衣構文）を、もっと単純なコードに書き換えてからコンパイルします。上の一覧は、このコードで見つけた書き換えと、それが何になるか。クリック（または Enter）すると元のコードの場所を選び、下の書き換えたコードの対応しそうな行へ飛びます（もう一度で次へ）。オレンジの &lt;&gt;c__DisplayClass などは、コンパイラが作った名前です。"/>
-                        <TextBlock x:Name="LoweredInfo" DockPanel.Dock="Top" Margin="8,2,8,6" TextWrapping="Wrap" Foreground="#555"/>
+                        <TextBlock x:Name="LoweredInfo" DockPanel.Dock="Top" Margin="8,2,8,6" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"/>
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" MinHeight="60"/>
@@ -183,18 +194,18 @@
                                     <DataTemplate>
                                         <StackPanel Margin="2,3">
                                             <TextBlock TextWrapping="Wrap">
-                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="#E65100"/>
+                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource GeneratedText}"/>
                                                 <Run Text="  "/>
-                                                <Run Text="{Binding Lines, Mode=OneWay}" Foreground="#888"/>
+                                                <Run Text="{Binding Lines, Mode=OneWay}" Foreground="{DynamicResource HintText}"/>
                                             </TextBlock>
-                                            <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="#37474F" Margin="10,1,0,0"/>
+                                            <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="{DynamicResource BodyText}" Margin="10,1,0,0"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
                             <RichTextBox x:Name="LoweredBox" Grid.Row="2" IsReadOnly="True" IsReadOnlyCaretVisible="True"
-                                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="White"/>
+                                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DiagramBack}"/>
                         </Grid>
                     </DockPanel>
                 </TabItem>
@@ -205,12 +216,12 @@
                             <Button x:Name="IlPrevButton" Content="◀ 1 命令戻る" Click="IlPrev_Click" Padding="8,2" Margin="0,0,4,0"/>
                             <Button x:Name="IlNextButton" Content="1 命令進む ▶" Click="IlNext_Click" Padding="8,2" Margin="0,0,4,0" FontWeight="SemiBold"/>
                             <Button x:Name="IlLastButton" Content="文の最後 ⏭" Click="IlLast_Click" Padding="8,2" Margin="0,0,10,0"/>
-                            <TextBlock x:Name="IlPosText" VerticalAlignment="Center" Foreground="#555"/>
+                            <TextBlock x:Name="IlPosText" VerticalAlignment="Center" Foreground="{DynamicResource LabelText}"/>
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="#888" FontSize="11.5"
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="{DynamicResource HintText}" FontSize="11.5"
                                    Text="IL（中間言語）は、C# をコンパイルしてできる命令です。命令は「評価スタック」に値を積んだり降ろしたりして計算します。実行して止まると（実行していなければソースの文にカーソルを置くと）その文の IL を表示します。◀ ▶ で 1 命令ずつ進めて、スタックの動きを見られます。これはこのタブの中だけの予想で、プログラムは進みません（値は変数ウォッチから予想。呼び出しの戻り値などは分かりません）。表示するのは計装を入れる前のコードを Debug でコンパイルした IL です。"/>
-                        <TextBlock x:Name="IlInfo" DockPanel.Dock="Top" Margin="8,2,8,4" TextWrapping="Wrap" Foreground="#555"/>
-                        <Border DockPanel.Dock="Top" Margin="6,0,6,6" Padding="8,6" Background="#FFF8E1" BorderBrush="#FFCA28" BorderThickness="1" CornerRadius="4">
+                        <TextBlock x:Name="IlInfo" DockPanel.Dock="Top" Margin="8,2,8,4" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"/>
+                        <Border DockPanel.Dock="Top" Margin="6,0,6,6" Padding="8,6" Background="{DynamicResource NoteBack}" BorderBrush="{DynamicResource NoteBorder}" BorderThickness="1" CornerRadius="4">
                             <TextBlock x:Name="IlExplain" TextWrapping="Wrap" FontSize="14"/>
                         </Border>
                         <Grid>
@@ -221,11 +232,11 @@
                             </Grid.ColumnDefinitions>
                             <ListBox x:Name="IlList" Grid.Column="0" FontFamily="Consolas" FontSize="13"
                                      SelectionChanged="IlList_SelectionChanged"/>
-                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
                             <DockPanel Grid.Column="2" Margin="6,0,4,0">
                                 <TextBlock DockPanel.Dock="Top" Text="評価スタック（▲ がいちばん上。緑＝今積んだ値）" FontWeight="SemiBold" Margin="2,0,0,4"/>
-                                <TextBlock x:Name="IlStoredText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#E65100" FontWeight="SemiBold" Margin="2,4,0,4"/>
-                                <TextBlock x:Name="IlPoppedText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#888" Margin="2,4,0,0"/>
+                                <TextBlock x:Name="IlStoredText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{DynamicResource GeneratedText}" FontWeight="SemiBold" Margin="2,4,0,4"/>
+                                <TextBlock x:Name="IlPoppedText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="{DynamicResource HintText}" Margin="2,4,0,0"/>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <StackPanel x:Name="IlStackPanel"/>
                                 </ScrollViewer>
@@ -233,9 +244,9 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="計算量">
+                <TabItem x:Name="ComplexityTab" Header="計算量">
                     <DockPanel Margin="8,6">
-                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#555"
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
                                    Text="入力のテンプレートと N の値を決めて「まとめて測定」を押すと、N ごとに入力を作って全速で実行し、ステップ数（文と条件の実行回数）の増え方を推定します。"/>
                         <Grid DockPanel.Dock="Top" Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
@@ -254,7 +265,7 @@
                             <TextBlock Grid.Row="1" Text="入力テンプレート" VerticalAlignment="Top" Margin="0,6,8,0"/>
                             <TextBox Grid.Row="1" Grid.Column="1" x:Name="TemplateBox" FontFamily="Consolas" FontSize="13"
                                      AcceptsReturn="True" Height="58" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Foreground="#888" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="11.5"
+                            <TextBlock Grid.Row="2" Grid.Column="1" Foreground="{DynamicResource HintText}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="11.5"
                                        Text="{}{N}　{nums N 1 100}（1〜100 の乱数を N 個）　{seq N}（1 2 … N）　{rows N 3 1 9}（3 個ずつ N 行）　{chars N .#}　{grid N N .#}　※ N*2 や N/2 のような式も書けます"/>
                             <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,6,0,0">
                                 <Button x:Name="MeasureButton" Content="📏 まとめて測定" Click="Measure_Click" Padding="12,3" FontSize="14"/>
@@ -281,7 +292,7 @@
                                     </GridView>
                                 </ListView.View>
                             </ListView>
-                            <Border Grid.Column="2" BorderBrush="#DDD" BorderThickness="1" Background="White">
+                            <Border Grid.Column="2" BorderBrush="{DynamicResource SplitterBack}" BorderThickness="1" Background="{DynamicResource DiagramBack}">
                                 <Canvas x:Name="ChartCanvas" ClipToBounds="True" SizeChanged="ChartCanvas_SizeChanged"/>
                             </Border>
                         </Grid>
@@ -290,15 +301,15 @@
                 <TabItem x:Name="ArrayTab" Header="🎨 配列">
                     <DockPanel>
                         <TextBlock x:Name="SampleDescription" DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap"
-                                   Foreground="#37474F" FontSize="13" Visibility="Collapsed"/>
-                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Background="White">
+                                   Foreground="{DynamicResource BodyText}" FontSize="13" Visibility="Collapsed"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DiagramBack}">
                             <local:ArrayView x:Name="ArrayPanel"/>
                         </ScrollViewer>
                     </DockPanel>
                 </TabItem>
                 <TabItem x:Name="CallTab" Header="🌳 呼び出し">
                     <DockPanel>
-                        <TextBlock x:Name="CallInfo" DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap" Foreground="#555"
+                        <TextBlock x:Name="CallInfo" DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
                                    Text="メソッドの呼び出しを木で表示します。濃い黄色＝今実行中、薄い黄色＝そこまでの道筋、→ は戻り値、×N は同じ引数での N 回目の呼び出し。"/>
                         <ScrollViewer x:Name="CallScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                             <local:CallTreeView x:Name="CallTree"/>
@@ -307,16 +318,16 @@
                 </TabItem>
                 <TabItem x:Name="MemoryTab" Header="🧠 メモリ">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap" Foreground="#555"
+                        <TextBlock DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
                                    Text="左がスタック（呼び出しごとのフレームと変数）、右がヒープ（オブジェクト）。矢印は参照、参照 ×N は同じオブジェクトを N 本が指していること。オレンジ＝変わった値、緑の枠＝新しくできたオブジェクト、🗑＝どこからもたどれなくなったオブジェクト（GC で回収されうる）。"/>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="White">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DiagramBack}">
                             <local:MemoryView x:Name="MemoryPanel"/>
                         </ScrollViewer>
                     </DockPanel>
                 </TabItem>
             </TabControl>
 
-            <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+            <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
 
             <!-- 下段：標準入力 / 出力 / 変数ウォッチ -->
             <Grid Grid.Row="2" Grid.ColumnSpan="3">
@@ -329,25 +340,25 @@
                 </Grid.ColumnDefinitions>
 
                 <DockPanel Grid.Column="0">
-                    <TextBlock DockPanel.Dock="Top" Text="標準入力（問題の入力例）" Margin="6,2" Foreground="#555"/>
+                    <TextBlock DockPanel.Dock="Top" Text="標準入力（問題の入力例）" Margin="6,2" Foreground="{DynamicResource LabelText}"/>
                     <TextBox x:Name="InputBox" FontFamily="Consolas" FontSize="13" AcceptsReturn="True" AcceptsTab="True"
                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
                 </DockPanel>
 
-                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
 
                 <DockPanel Grid.Column="2">
-                    <TextBlock DockPanel.Dock="Top" Text="出力" Margin="6,2" Foreground="#555"/>
+                    <TextBlock DockPanel.Dock="Top" Text="出力" Margin="6,2" Foreground="{DynamicResource LabelText}"/>
                     <TextBox x:Name="OutputBox" IsReadOnly="True" FontFamily="Consolas" FontSize="13"
-                             Background="#1E1E1E" Foreground="#E0E0E0"
+                             Background="{DynamicResource OutputBack}" Foreground="{DynamicResource OutputText}"
                              VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
                 </DockPanel>
 
-                <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                <GridSplitter Grid.Column="3" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
 
                 <DockPanel Grid.Column="4">
-                    <TextBlock x:Name="WatchTitle" DockPanel.Dock="Top" Text="変数ウォッチ" Margin="6,2" Foreground="#555"/>
-                    <TextBlock x:Name="CallStackText" DockPanel.Dock="Top" Margin="6,0,6,2" Foreground="#B26A00"
+                    <TextBlock x:Name="WatchTitle" DockPanel.Dock="Top" Text="変数ウォッチ" Margin="6,2" Foreground="{DynamicResource LabelText}"/>
+                    <TextBlock x:Name="CallStackText" DockPanel.Dock="Top" Margin="6,0,6,2" Foreground="{DynamicResource CallStackText}"
                                TextTrimming="CharacterEllipsis" FontFamily="Consolas, Meiryo UI" Visibility="Collapsed"
                                ToolTip="呼び出し履歴（左が外側、右が今実行中）"/>
                     <ListView x:Name="WatchList" FontFamily="Consolas" FontSize="13"
@@ -370,7 +381,7 @@
                                 </Setter>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Changed}" Value="True">
-                                        <Setter Property="Background" Value="#FFF3C4"/>
+                                        <Setter Property="Background" Value="{DynamicResource ChangedRow}"/>
                                         <Setter Property="FontWeight" Value="Bold"/>
                                     </DataTrigger>
                                 </Style.Triggers>

@@ -23,32 +23,32 @@ public sealed class FlowView : FrameworkElement
     private static readonly Typeface BoldFace = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     private static readonly Typeface LabelFace = new(new FontFamily("Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
-    private static readonly Brush TextBrush = Palette.Text;
-    private static readonly Brush SubTextBrush = Palette.SubText;
-    private static readonly Brush BranchBrush = Palette.Freeze(Color.FromRgb(0x6A, 0x1B, 0x9A));
-    private static readonly Brush CountBrush = Palette.Blue;
-    private static readonly Brush TrueBrush = Palette.Green;
-    private static readonly Brush FalseBrush = Palette.Freeze(Color.FromRgb(0xC6, 0x28, 0x28));
-    private static readonly Brush HeaderBack = Palette.HeaderBack;
-    private static readonly Brush VisitedHeader = Palette.VisitedBack;
-    private static readonly Brush CurrentHeader = Palette.CurrentHeader;
-    private static readonly Brush CurrentBack = Palette.CurrentBack;
-    private static readonly Brush GhostBack = Palette.GhostBack;
-    private static readonly Brush TerminalBack = Palette.GridLine;
-    private static readonly Brush TerminalVisited = Palette.Freeze(Color.FromRgb(0xBB, 0xDE, 0xFB));
-    private static readonly Brush RegionBrush = Palette.Freeze(Color.FromRgb(0x5D, 0x40, 0x37));
-    private static readonly Brush RegionBack = Palette.Freeze(Color.FromRgb(0xEF, 0xEB, 0xE9));
-    private static readonly Brush LabelBack = Palette.Freeze(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+    private static Brush TextBrush => Palette.Text;
+    private static Brush SubTextBrush => Palette.SubText;
+    private static Brush BranchBrush => Palette.Pick(0x6A1B9A, 0xCE93D8);
+    private static Brush CountBrush => Palette.Blue;
+    private static Brush TrueBrush => Palette.Green;
+    private static Brush FalseBrush => Palette.Pick(0xC62828, 0xEF5350);
+    private static Brush HeaderBack => Palette.HeaderBack;
+    private static Brush VisitedHeader => Palette.VisitedBack;
+    private static Brush CurrentHeader => Palette.CurrentHeader;
+    private static Brush CurrentBack => Palette.CurrentBack;
+    private static Brush GhostBack => Palette.GhostBack;
+    private static Brush TerminalBack => Palette.GridLine;
+    private static Brush TerminalVisited => Palette.Pick(0xBBDEFB, 0x2A4A66);
+    private static Brush RegionBrush => Palette.Pick(0x5D4037, 0xBCAAA4);
+    private static Brush RegionBack => Palette.Pick(0xEFEBE9, 0x2E2A28);
+    private static Brush LabelBack => Palette.PickArgb(0xE6FFFFFF, 0xE61E1E1E);
 
-    private static readonly Color EdgeGray = Color.FromRgb(0xB0, 0xBE, 0xC5);
-    private static readonly Color EdgeBlue = Color.FromRgb(0x1E, 0x88, 0xE5);
+    private static Color EdgeGray => Palette.PickColor(0xB0BEC5, 0x5F6B72);
+    private static Color EdgeBlue => Palette.PickColor(0x1E88E5, 0x4A9EE8);
     private static readonly Color EdgeAmber = Color.FromRgb(0xFF, 0x8F, 0x00);
 
-    private static readonly Pen BoxPen = Palette.Pen(Palette.Border, 1);
-    private static readonly Pen VisitedPen = Palette.Pen(Palette.VisitedStroke, 1.2);
-    private static readonly Pen CurrentPen = Palette.Pen(Palette.CurrentStroke, 2.5);
-    private static readonly Pen GhostPen = Palette.Pen(Palette.GhostStroke, 1, dashed: true);
-    private static readonly Pen RowPen = Palette.Pen(Palette.HeaderBack, 1);
+    private static Pen BoxPen => Palette.Pen(Palette.Border, 1);
+    private static Pen VisitedPen => Palette.Pen(Palette.VisitedStroke, 1.2);
+    private static Pen CurrentPen => Palette.Pen(Palette.CurrentStroke, 2.5);
+    private static Pen GhostPen => Palette.Pen(Palette.GhostStroke, 1, dashed: true);
+    private static Pen RowPen => Palette.Pen(Palette.HeaderBack, 1);
 
     private FlowGraph? _graph;
     private FlowTracker? _tracker;
@@ -406,7 +406,7 @@ public sealed class FlowView : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         var layout = CurrentLayout();
-        dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, Math.Max(ActualWidth, layout.Size.Width), Math.Max(ActualHeight, layout.Size.Height)));
+        dc.DrawRectangle(Palette.Background, null, new Rect(0, 0, Math.Max(ActualWidth, layout.Size.Width), Math.Max(ActualHeight, layout.Size.Height)));
         if (_graph is null)
         {
             dc.DrawText(Text(_message ?? "", 13, SubTextBrush, LabelFace), new Point(Pad, Pad));
@@ -476,7 +476,7 @@ public sealed class FlowView : FrameworkElement
 
         bool ghost = !b.Reachable;
         var pen = ghost ? GhostPen : current ? CurrentPen : visited ? VisitedPen : BoxPen;
-        dc.DrawRoundedRectangle(ghost ? GhostBack : current ? CurrentBack : Brushes.White, pen, r, 4, 4);
+        dc.DrawRoundedRectangle(ghost ? GhostBack : current ? CurrentBack : Palette.Surface, pen, r, 4, 4);
         var headerBack = ghost ? GhostBack : current ? CurrentHeader : visited ? VisitedHeader : HeaderBack;
         dc.DrawRectangle(headerBack, null, new Rect(r.Left + 1.5, r.Top + 1.5, r.Width - 3, HeaderH - 1.5));
 
