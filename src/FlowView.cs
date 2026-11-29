@@ -23,18 +23,18 @@ public sealed class FlowView : FrameworkElement
     private static readonly Typeface BoldFace = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     private static readonly Typeface LabelFace = new(new FontFamily("Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
-    private static readonly Brush TextBrush = Palette.Freeze(Color.FromRgb(0x33, 0x33, 0x33));
-    private static readonly Brush SubTextBrush = Palette.Freeze(Color.FromRgb(0x88, 0x88, 0x88));
+    private static readonly Brush TextBrush = Palette.Text;
+    private static readonly Brush SubTextBrush = Palette.SubText;
     private static readonly Brush BranchBrush = Palette.Freeze(Color.FromRgb(0x6A, 0x1B, 0x9A));
-    private static readonly Brush CountBrush = Palette.Freeze(Color.FromRgb(0x15, 0x65, 0xC0));
-    private static readonly Brush TrueBrush = Palette.Freeze(Color.FromRgb(0x2E, 0x7D, 0x32));
+    private static readonly Brush CountBrush = Palette.Blue;
+    private static readonly Brush TrueBrush = Palette.Green;
     private static readonly Brush FalseBrush = Palette.Freeze(Color.FromRgb(0xC6, 0x28, 0x28));
-    private static readonly Brush HeaderBack = Palette.Freeze(Color.FromRgb(0xEC, 0xEF, 0xF1));
-    private static readonly Brush VisitedHeader = Palette.Freeze(Color.FromRgb(0xE3, 0xF2, 0xFD));
-    private static readonly Brush CurrentHeader = Palette.Freeze(Color.FromRgb(0xFF, 0xE0, 0x82));
-    private static readonly Brush CurrentBack = Palette.Freeze(Color.FromRgb(0xFF, 0xF8, 0xE1));
-    private static readonly Brush GhostBack = Palette.Freeze(Color.FromRgb(0xF5, 0xF5, 0xF5));
-    private static readonly Brush TerminalBack = Palette.Freeze(Color.FromRgb(0xCF, 0xD8, 0xDC));
+    private static readonly Brush HeaderBack = Palette.HeaderBack;
+    private static readonly Brush VisitedHeader = Palette.VisitedBack;
+    private static readonly Brush CurrentHeader = Palette.CurrentHeader;
+    private static readonly Brush CurrentBack = Palette.CurrentBack;
+    private static readonly Brush GhostBack = Palette.GhostBack;
+    private static readonly Brush TerminalBack = Palette.GridLine;
     private static readonly Brush TerminalVisited = Palette.Freeze(Color.FromRgb(0xBB, 0xDE, 0xFB));
     private static readonly Brush RegionBrush = Palette.Freeze(Color.FromRgb(0x5D, 0x40, 0x37));
     private static readonly Brush RegionBack = Palette.Freeze(Color.FromRgb(0xEF, 0xEB, 0xE9));
@@ -44,11 +44,11 @@ public sealed class FlowView : FrameworkElement
     private static readonly Color EdgeBlue = Color.FromRgb(0x1E, 0x88, 0xE5);
     private static readonly Color EdgeAmber = Color.FromRgb(0xFF, 0x8F, 0x00);
 
-    private static readonly Pen BoxPen = new Pen(Palette.Freeze(Color.FromRgb(0xB0, 0xBE, 0xC5)), 1).Frozen();
-    private static readonly Pen VisitedPen = new Pen(Palette.Freeze(Color.FromRgb(0x64, 0xB5, 0xF6)), 1.2).Frozen();
-    private static readonly Pen CurrentPen = new Pen(Palette.Freeze(Color.FromRgb(0xF5, 0x7C, 0x00)), 2.5).Frozen();
-    private static readonly Pen GhostPen = new Pen(Palette.Freeze(Color.FromRgb(0xBD, 0xBD, 0xBD)), 1) { DashStyle = DashStyles.Dash }.Frozen();
-    private static readonly Pen RowPen = new Pen(Palette.Freeze(Color.FromRgb(0xEC, 0xEF, 0xF1)), 1).Frozen();
+    private static readonly Pen BoxPen = Palette.Pen(Palette.Border, 1);
+    private static readonly Pen VisitedPen = Palette.Pen(Palette.VisitedStroke, 1.2);
+    private static readonly Pen CurrentPen = Palette.Pen(Palette.CurrentStroke, 2.5);
+    private static readonly Pen GhostPen = Palette.Pen(Palette.GhostStroke, 1, dashed: true);
+    private static readonly Pen RowPen = Palette.Pen(Palette.HeaderBack, 1);
 
     private FlowGraph? _graph;
     private FlowTracker? _tracker;

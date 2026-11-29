@@ -27,13 +27,13 @@ public partial class MainWindow
     private readonly Dictionary<int, ListBoxItem> _ilItems = new();
     private bool _ilSyncingList;
 
-    private static readonly Brush IlRangeBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xF8, 0xE1));
+    private static readonly Brush IlRangeBrush = Palette.CurrentBack;
     private static readonly Brush IlDoneBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xEC, 0xB3));
     private static readonly Brush IlCurrentBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xCA, 0x28));
-    private static readonly Brush IlHeaderBrush = Palette.Freeze(Color.FromRgb(0x2E, 0x7D, 0x32));
+    private static readonly Brush IlHeaderBrush = Palette.Green;
     private static readonly Brush IlPushBrush = Palette.Freeze(Color.FromRgb(0x43, 0xA0, 0x47));
-    private static readonly Brush IlBoxBrush = Palette.Freeze(Color.FromRgb(0xE3, 0xF2, 0xFD));
-    private static readonly Brush IlBoxBorderBrush = Palette.Freeze(Color.FromRgb(0x64, 0xB5, 0xF6));
+    private static readonly Brush IlBoxBrush = Palette.VisitedBack;
+    private static readonly Brush IlBoxBorderBrush = Palette.VisitedStroke;
 
     private bool IlTabVisible => ViewTabs.SelectedItem == IlTab;
 
@@ -115,13 +115,9 @@ public partial class MainWindow
     private void IlAtCaret()
     {
         if (!IlTabVisible || _running || _tree is null) return;
-        var token = _tree.GetRoot().FindToken(Math.Min(SourceBox.CaretIndex, Math.Max(0, SourceBox.Text.Length - 1)));
+        var token = TokenAtCaret(_tree);
         var node = token.Parent?.AncestorsAndSelf().FirstOrDefault(n =>
-            n is StatementSyntax and not BlockSyntax ||
-            n.Parent is IfStatementSyntax { Condition: var c1 } && c1 == n ||
-            n.Parent is WhileStatementSyntax { Condition: var c2 } && c2 == n ||
-            n.Parent is ForStatementSyntax { Condition: var c3 } && c3 == n ||
-            n.Parent is DoStatementSyntax { Condition: var c4 } && c4 == n);
+            n is StatementSyntax and not BlockSyntax || SyntaxHelpers.IsLoopOrIfCondition(n));
         if (node is null || node == _ilNode) return;
         _ilNode = node;
         _ilNodeIsStatement = false; // 実行していないので値は出さない
@@ -141,7 +137,7 @@ public partial class MainWindow
         var range = _il.Find(node);
         if (range is null)
         {
-            ClearIlView($"行 {LineOf(node) + 1} の「{Palette.Snippet(node)}」に対応する IL が見つかりません（コンパイラが消した・別のメソッドに移したなど）。");
+            ClearIlView($"行 {LineOf(node) + 1} の「{SyntaxHelpers.Snippet(node)}」に対応する IL が見つかりません（コンパイラが消した・別のメソッドに移したなど）。");
             return;
         }
 
@@ -151,7 +147,7 @@ public partial class MainWindow
         _ilSteps = IlSimulator.Run(range.Method, range.Indices, values ? IlValueOf : _ => null);
         _ilPos = -1;
         _ilShownVersion = _ilVersion;
-        IlInfo.Text = $"{range.Method.Name}　行 {LineOf(node) + 1}：{Palette.Snippet(node, 60)}　→ IL 命令 {range.Indices.Count} 個" +
+        IlInfo.Text = $"{range.Method.Name}　行 {LineOf(node) + 1}：{SyntaxHelpers.Snippet(node, 60)}　→ IL 命令 {range.Indices.Count} 個" +
                       (values ? "　（値は変数ウォッチから予想しています）"
                           : _running || _viewingHistory ? "　（条件のステップでは値を予想しません：変数ウォッチは、前の文を実行する直前の値なので）"
                           : "　（実行して止まると、値も予想します）");

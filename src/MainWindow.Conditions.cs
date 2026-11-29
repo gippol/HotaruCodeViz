@@ -25,7 +25,7 @@ public partial class MainWindow
     /// <summary>今の実行で条件を差し込めた計装ポイント ID → 行。</summary>
     private Dictionary<int, int> _compiledConditionIds = new();
 
-    private static readonly Brush ConditionMarkBrush = Palette.Freeze(Color.FromRgb(0xE5, 0x39, 0x35));
+    private static readonly Brush ConditionMarkBrush = Palette.Danger;
 
     /// <summary>コンパイルに渡す条件（ブレークポイントがある行のものだけ）。</summary>
     private Dictionary<int, string> ActiveBreakConditions() =>

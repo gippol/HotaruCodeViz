@@ -21,7 +21,7 @@ public partial class MainWindow
             _overflowDetails[report.Id] = report.Detail;
             if (!_map.TryGetValue(report.Id, out var info)) return;
             FlushOutput(); // それまでの Console 出力のあとに出す
-            AppendOutput($"💥 オーバーフロー　行 {LineOf(info.Node) + 1}　{Palette.Snippet(info.Node)}\n   {report.Detail}\n");
+            AppendOutput($"💥 オーバーフロー　行 {LineOf(info.Node) + 1}　{SyntaxHelpers.Snippet(info.Node)}\n   {report.Detail}\n");
         });
     }
 
@@ -29,7 +29,7 @@ public partial class MainWindow
 
     /// <summary>オーバーフローで止まったステップのステータス。</summary>
     private string OverflowStatus(HitInfo info, int id) =>
-        $"💥 オーバーフロー　行 {LineOf(info.Node) + 1}　{Palette.Snippet(info.Node)}　" +
+        $"💥 オーバーフロー　行 {LineOf(info.Node) + 1}　{SyntaxHelpers.Snippet(info.Node)}　" +
         (_overflowDetails.TryGetValue(id, out var detail) ? detail : "") +
         "（▶ 再開で続ける。同じ場所では二度は止まりません）";
 
@@ -44,7 +44,7 @@ public partial class MainWindow
             .Where(kv => _map.ContainsKey(kv.Key))
             .Select(kv => (Info: _map[kv.Key], Count: kv.Value))
             .OrderBy(x => x.Info.Node.SpanStart)
-            .Select(x => $"   行 {LineOf(x.Info.Node) + 1}　{Palette.Snippet(x.Info.Node)}　{x.Count:N0} 回");
+            .Select(x => $"   行 {LineOf(x.Info.Node) + 1}　{SyntaxHelpers.Snippet(x.Info.Node)}　{x.Count:N0} 回");
         AppendOutput($"💥 オーバーフローした場所：{counts.Count} 箇所（long にする・掛ける前に割る・mod を取る、などを検討してください）\n" +
                      string.Join("\n", lines) + "\n");
     }

@@ -111,10 +111,10 @@ public partial class MainWindow
     ];
 
     private static readonly Brush GeneratedBrush = Palette.Freeze(Color.FromRgb(0xE6, 0x51, 0x00));
-    private static readonly Brush KeywordBrush = Palette.Freeze(Color.FromRgb(0x15, 0x65, 0xC0));
+    private static readonly Brush KeywordBrush = Palette.Blue;
     private static readonly Brush StringBrush = Palette.Freeze(Color.FromRgb(0xA3, 0x15, 0x15));
-    private static readonly Brush CommentBrush = Palette.Freeze(Color.FromRgb(0x2E, 0x7D, 0x32));
-    private static readonly Brush MarkBrush = Palette.Freeze(Color.FromArgb(0x90, 0xFF, 0xD5, 0x4F));
+    private static readonly Brush CommentBrush = Palette.Green;
+    private static readonly Brush MarkBrush = Palette.CurrentLine;
 
     private void ShowLoweredText(string text)
     {

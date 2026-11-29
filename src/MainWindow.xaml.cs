@@ -1,16 +1,12 @@
 ﻿using System.Collections.ObjectModel;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 
 namespace HotaruCodeViz;
 
@@ -52,14 +48,10 @@ public partial class MainWindow : Window
 
     private const string SampleInput = "5\n3 1 4 1 5";
 
-    private const int TrailLength = 5;
-
     /// <summary>これより大きい構文木は、待機中に「全体」グラフを自動では描かない。</summary>
     private const int LargeTreeNodes = 1500;
 
     private enum RunMode { Animate, Fast, Step }
-
-    private static readonly object Placeholder = new();
 
     private SyntaxTree? _tree;
     private readonly Dictionary<SyntaxNode, TreeViewItem> _items = new();
@@ -171,73 +163,6 @@ public partial class MainWindow : Window
 
     private string? ValueOf(SyntaxNode node) => _values.TryGetValue(node, out var v) ? v : null;
 
-    // ---- ツリー（子ノードは開いたときに作る） ----
-
-    private TreeViewItem CreateItem(SyntaxNodeOrToken nodeOrToken)
-    {
-        var item = new TreeViewItem();
-        if (nodeOrToken.AsNode() is { } node)
-        {
-            var panel = MakeHeader(node.Kind().ToString(), Palette.Snippet(node), Palette.KindBrush(node), bold: true);
-            var valueLabel = new TextBlock { Foreground = Palette.Value, FontWeight = FontWeights.Bold };
-            if (_values.TryGetValue(node, out var v)) valueLabel.Text = "  → " + v;
-            panel.Children.Add(valueLabel);
-            _treeValueLabels[node] = valueLabel;
-            item.Header = panel;
-            item.Tag = node;
-            _items[node] = item;
-            if (node.ChildNodesAndTokens().Count > 0)
-                item.Items.Add(new TreeViewItem { Header = "…", Tag = Placeholder });
-        }
-        else
-        {
-            var token = nodeOrToken.AsToken();
-            item.Header = MakeHeader(token.Kind().ToString(), $"'{token.Text}'", Palette.Token, bold: false);
-            item.Tag = token;
-        }
-        return item;
-    }
-
-    private void EnsureChildren(TreeViewItem item)
-    {
-        if (item.Items.Count != 1 || item.Items[0] is not TreeViewItem { Tag: var tag } || !ReferenceEquals(tag, Placeholder)) return;
-        item.Items.Clear();
-        foreach (var child in ((SyntaxNode)item.Tag).ChildNodesAndTokens())
-            item.Items.Add(CreateItem(child));
-    }
-
-    private void ExpandInitially(TreeViewItem item, int depth)
-    {
-        if (depth >= 4 || item.Tag is not SyntaxNode) return;
-        EnsureChildren(item);
-        item.IsExpanded = true;
-        foreach (var child in item.Items.OfType<TreeViewItem>())
-            ExpandInitially(child, depth + 1);
-    }
-
-    /// <summary>そのノードのツリー項目を（必要なら親から順に作って）返す。</summary>
-    private TreeViewItem? EnsureItem(SyntaxNode node)
-    {
-        if (_items.TryGetValue(node, out var found)) return found;
-        foreach (var ancestor in node.Ancestors().Reverse())
-            if (_items.TryGetValue(ancestor, out var item)) EnsureChildren(item);
-        return _items.GetValueOrDefault(node);
-    }
-
-    private static StackPanel MakeHeader(string kind, string? text, Brush kindBrush, bool bold)
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(1, 0, 4, 0) };
-        panel.Children.Add(new TextBlock
-        {
-            Text = kind,
-            Foreground = kindBrush,
-            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-        });
-        if (!string.IsNullOrEmpty(text))
-            panel.Children.Add(new TextBlock { Text = "  " + text, Foreground = Palette.SnippetText });
-        return panel;
-    }
-
     private void SourceBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         DrawGutterLater();
@@ -247,44 +172,6 @@ public partial class MainWindow : Window
         ClearHistory(); // 記録は前のコードの構文木に結びついているので捨てる
         _parseTimer.Stop();
         _parseTimer.Start();
-    }
-
-    // ツリーをクリック → ソースの該当箇所を選択
-    private void AstView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
-    {
-        if (_running || _syncingFromSource || e.NewValue is not TreeViewItem item) return;
-        TextSpan? span = item.Tag switch
-        {
-            SyntaxNode n => n.Span,
-            SyntaxToken t => t.Span,
-            _ => null,
-        };
-        if (span is { } s) SelectInSource(s, Palette.Amber);
-    }
-
-    // ソースのカーソル位置 → ツリーの該当トークンを選択
-    private void SourceBox_SelectionChanged(object sender, RoutedEventArgs e)
-    {
-        if (_running || _tree is null || _parseTimer.IsEnabled || !SourceBox.IsKeyboardFocused) return;
-        IlAtCaret();
-        var token = _tree.GetRoot().FindToken(Math.Min(SourceBox.CaretIndex, Math.Max(0, SourceBox.Text.Length - 1)));
-        if (token.Parent is not { } parent || EnsureItem(parent) is not { } parentItem) return;
-        EnsureChildren(parentItem);
-
-        var target = parentItem.Items.OfType<TreeViewItem>()
-            .FirstOrDefault(i => i.Tag is SyntaxToken t && t == token) ?? parentItem;
-
-        _syncingFromSource = true;
-        try
-        {
-            ExpandAncestors(target);
-            target.IsSelected = true;
-            BringIntoViewLater(target);
-        }
-        finally
-        {
-            _syncingFromSource = false;
-        }
     }
 
     private void GraphMode_Changed(object sender, RoutedEventArgs e)
@@ -299,126 +186,6 @@ public partial class MainWindow : Window
         if (_graph is null || _syncingZoom) return;
         _graph.Zoom = e.NewValue / 100;
         ZoomText.Text = $"{(int)e.NewValue}%";
-    }
-
-    // ================= ブレークポイント =================
-
-    private void Gutter_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        double y = e.GetPosition(Gutter).Y;
-        foreach (var (line, rect) in VisibleLines())
-        {
-            if (y >= rect.Top && y < rect.Bottom)
-            {
-                ToggleBreakpoint(line);
-                break;
-            }
-        }
-    }
-
-    private void SourceBox_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.F9) return;
-        int line = SourceBox.GetLineIndexFromCharacterIndex(SourceBox.CaretIndex);
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) EditBreakpointCondition(line);
-        else ToggleBreakpoint(line);
-        e.Handled = true;
-    }
-
-    private void ToggleBreakpoint(int line)
-    {
-        if (line < 0) return;
-        if (!_breakpoints.Remove(line)) _breakpoints.Add(line);
-        else ClearBreakpointSettings(line); // ブレークポイントを外したら条件・ヒットカウントも消す
-        UpdateTracerBreakpoints();
-        DrawGutter();
-    }
-
-    /// <summary>ブレークポイントの行を、計装ポイント ID ごとのフラグに変換して Tracer に渡す。</summary>
-    private void UpdateTracerBreakpoints()
-    {
-        if (_map.Count == 0 || _breakpoints.Count == 0)
-        {
-            Tracer.Breakpoints = null;
-            Tracer.ConditionalBreakpoints = null;
-            return;
-        }
-        var flags = new bool[_map.Count];
-        var conditional = new bool[_map.Count];
-        var lineOfId = new int[_map.Count]; // ヒットカウント用：ID → ブレークポイントの行（-1 = ブレークポイントでない）
-        Array.Fill(lineOfId, -1);
-        foreach (var (id, info) in _map)
-        {
-            if (info.Kind == HitKind.Expression) continue;
-            int line = LineOf(info.Node);
-            if (!_breakpoints.Contains(line)) continue;
-            lineOfId[id] = line;
-
-            if (_breakpointConditions.TryGetValue(line, out var condition))
-            {
-                // 条件はコンパイル済みのものしか使えない。実行中に変えた条件は、次の実行まで止まらない
-                if (IsConditionCompiled(line, condition) && _compiledConditionIds.ContainsKey(id))
-                {
-                    flags[id] = true;
-                    conditional[id] = true;
-                }
-            }
-            else
-            {
-                flags[id] = true;
-            }
-        }
-        _hitCounter?.Update(lineOfId, ActiveHitCountRules());
-        // ConditionalBreakpoints を先に入れる（Breakpoints だけ新しい瞬間に条件なしで止まらないように）
-        Tracer.ConditionalBreakpoints = conditional;
-        Tracer.Breakpoints = flags;
-    }
-
-    private static int LineOf(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line;
-
-    private IEnumerable<(int Line, Rect Rect)> VisibleLines()
-    {
-        int first = SourceBox.GetFirstVisibleLineIndex(), last = SourceBox.GetLastVisibleLineIndex();
-        if (first < 0 || last < 0) yield break;
-        for (int line = first; line <= last; line++)
-        {
-            int index = SourceBox.GetCharacterIndexFromLineIndex(line);
-            if (index < 0) continue; // レイアウトが追いついていない行
-            var rect = SourceBox.GetRectFromCharacterIndex(index);
-            if (!rect.IsEmpty) yield return (line, rect);
-        }
-    }
-
-    private void DrawGutterLater() =>
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, DrawGutter);
-
-    private static readonly Brush BreakpointBrush = Palette.Freeze(Color.FromRgb(0xE5, 0x39, 0x35));
-    private static readonly Brush CurrentLineBrush = Palette.Freeze(Color.FromArgb(0x90, 0xFF, 0xD5, 0x4F));
-    private static readonly Brush LineNumberBrush = Palette.Freeze(Color.FromRgb(0x90, 0x90, 0x90));
-
-    private void DrawGutter()
-    {
-        if (Gutter is null) return;
-        Gutter.Children.Clear();
-        foreach (var (line, rect) in VisibleLines())
-        {
-            if (line == _currentLine)
-            {
-                var bar = new Rectangle { Width = Gutter.ActualWidth, Height = rect.Height, Fill = CurrentLineBrush };
-                Canvas.SetTop(bar, rect.Top);
-                Gutter.Children.Add(bar);
-            }
-            if (_breakpoints.Contains(line))
-                DrawBreakpointMark(line, rect);
-            var number = new TextBlock
-            {
-                Text = (line + 1).ToString(), Width = 30, TextAlignment = TextAlignment.Right,
-                FontFamily = SourceBox.FontFamily, FontSize = 12, Foreground = LineNumberBrush,
-            };
-            Canvas.SetLeft(number, 18);
-            Canvas.SetTop(number, rect.Top + (rect.Height - 16) / 2);
-            Gutter.Children.Add(number);
-        }
     }
 
     // ================= 実行 =================
@@ -610,6 +377,8 @@ public partial class MainWindow : Window
         thread.Start();
     }
 
+    private static readonly Brush ReadOnlySourceBrush = Palette.Freeze(Color.FromRgb(0xFA, 0xFA, 0xF5)); // 実行中は書き換えられない
+
     private void UpdateButtons()
     {
         bool busy = _running || _building;
@@ -626,7 +395,19 @@ public partial class MainWindow : Window
         MeasureButton.IsEnabled = !busy;
         UpdateTimeline();
         SourceBox.IsReadOnly = busy;
-        SourceBox.Background = busy ? new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xF5)) : Brushes.White;
+        SourceBox.Background = busy ? ReadOnlySourceBrush : Brushes.White;
+    }
+
+    // ================= 右側のタブ =================
+
+    /// <summary>タブを開いたとき：開いているタブだけ、作り直しや描き直しをする。</summary>
+    private void ViewTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != ViewTabs) return; // 中の ListView などの SelectionChanged も上がってくる
+        if (CallTabVisible) RefreshCallTree();
+        ShowFlowTab();
+        ShowLoweredTab();
+        ShowIlTab();
     }
 
     // ================= ハイライト =================
@@ -706,13 +487,13 @@ public partial class MainWindow : Window
         StatusText.Text = prefix + steps + info.Kind switch
         {
             HitKind.Statement => $"{node.Kind()}　[{info.Scope}]",
-            HitKind.Condition => $"条件 {Palette.Snippet(node)} → {ev.Value}",
-            _ => $"式 {Palette.Snippet(node)} → {ev.Value}",
+            HitKind.Condition => $"条件 {SyntaxHelpers.Snippet(node)} → {ev.Value}",
+            _ => $"式 {SyntaxHelpers.Snippet(node)} → {ev.Value}",
         };
         if (overflowed) StatusText.Text = prefix + $"ステップ {ev.Step:N0}　" + OverflowStatus(info, ev.Id);
 
         // ツリー（表示しているときだけ）
-        if (ViewTabs.SelectedIndex == 1 && EnsureItem(node) is { } item)
+        if (ViewTabs.SelectedItem == TreeTab && EnsureItem(node) is { } item)
         {
             UpdateTrail(item, color);
             ExpandAncestors(item);
@@ -775,157 +556,5 @@ public partial class MainWindow : Window
             now[name] = values[i];
         }
         _prevWatch[info.Scope] = now;
-    }
-
-    // 最新のノードを強く、少し前に実行したノードを薄く光らせる
-    private void UpdateTrail(TreeViewItem current, Color color)
-    {
-        _trail.Remove(current);
-        _trail.Insert(0, current);
-        while (_trail.Count > TrailLength)
-        {
-            _trail[^1].ClearValue(BackgroundProperty);
-            _trail.RemoveAt(_trail.Count - 1);
-        }
-        for (int i = 0; i < _trail.Count; i++)
-            _trail[i].Background = Palette.TrailBrush(i, color);
-    }
-
-    private static void ExpandAncestors(TreeViewItem item)
-    {
-        for (var p = item.Parent as TreeViewItem; p is not null; p = p.Parent as TreeViewItem)
-            p.IsExpanded = true;
-    }
-
-    private void BringIntoViewLater(TreeViewItem item) =>
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => item.BringIntoView());
-
-    // ================= ソースのハイライト（TextBox の上に重ねて描く） =================
-
-    private TextSpan? _sourceSpan;
-    private Color _sourceColor;
-
-    private void SelectInSource(TextSpan span, Color color)
-    {
-        if (span.End > SourceBox.Text.Length) return;
-        _sourceSpan = span;
-        _sourceColor = color;
-
-        // 見えていなければスクロール（ScrollChanged で描き直される）
-        int first = SourceBox.GetFirstVisibleLineIndex(), last = SourceBox.GetLastVisibleLineIndex();
-        int line = SourceBox.GetLineIndexFromCharacterIndex(span.Start);
-        if (first < 0 || line < first || line > last - 1) SourceBox.ScrollToLine(Math.Max(0, line - 3));
-        DrawSourceHighlight();
-    }
-
-    private void ClearSourceHighlight()
-    {
-        _sourceSpan = null;
-        SourceOverlay.Children.Clear();
-    }
-
-    private void SourceBox_ScrollChanged(object sender, ScrollChangedEventArgs e)
-    {
-        DrawHeatmap();
-        DrawSourceHighlight();
-        DrawGutter();
-    }
-
-    private void SourceBox_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        DrawHeatmap();
-        DrawSourceHighlight();
-        DrawGutter();
-    }
-
-    private void DrawSourceHighlight()
-    {
-        if (SourceOverlay is null) return;
-        SourceOverlay.Children.Clear();
-        if (_sourceSpan is not { } span || span.End > SourceBox.Text.Length) return;
-
-        var text = SourceBox.Text;
-        var fill = new SolidColorBrush(Color.FromArgb(110, _sourceColor.R, _sourceColor.G, _sourceColor.B));
-        var stroke = new SolidColorBrush(_sourceColor);
-        int startLine = SourceBox.GetLineIndexFromCharacterIndex(span.Start);
-        int endLine = SourceBox.GetLineIndexFromCharacterIndex(Math.Max(span.Start, span.End - 1));
-
-        for (int line = startLine; line <= endLine; line++)
-        {
-            // スクロールした直後はレイアウトが追いついておらず -1 が返ることがある（ScrollChanged で描き直される）
-            int lineStart = SourceBox.GetCharacterIndexFromLineIndex(line);
-            if (lineStart < 0) continue;
-            int lineEnd = Math.Min(text.Length, lineStart + SourceBox.GetLineLength(line));
-            while (lineEnd > lineStart && (text[lineEnd - 1] == '\n' || text[lineEnd - 1] == '\r')) lineEnd--;
-
-            int s = Math.Max(span.Start, lineStart), e = Math.Min(span.End, lineEnd);
-            while (s < e && char.IsWhiteSpace(text[s])) s++; // 行頭のインデントは塗らない
-            if (s >= e) continue;
-
-            var r1 = SourceBox.GetRectFromCharacterIndex(s);
-            var r2 = SourceBox.GetRectFromCharacterIndex(e - 1, trailingEdge: true);
-            if (r1.IsEmpty || r2.IsEmpty) continue;
-
-            var rect = new Rectangle
-            {
-                Width = Math.Max(4, r2.X - r1.X + 2),
-                Height = r1.Height + 2,
-                Fill = fill,
-                Stroke = stroke,
-                StrokeThickness = 1,
-                RadiusX = 3,
-                RadiusY = 3,
-            };
-            Canvas.SetLeft(rect, r1.X - 1);
-            Canvas.SetTop(rect, r1.Y - 1);
-            SourceOverlay.Children.Add(rect);
-        }
-    }
-
-    // ================= Console 出力（まとめて書き出す） =================
-
-    private void AppendOutput(string text)
-    {
-        OutputBox.AppendText(text);
-        OutputBox.ScrollToEnd();
-    }
-
-    private void FlushOutput()
-    {
-        var text = _writer?.Drain();
-        if (!string.IsNullOrEmpty(text)) AppendOutput(text);
-    }
-
-    private sealed class UiWriter : TextWriter
-    {
-        private readonly StringBuilder _buffer = new();
-
-        public override Encoding Encoding => Encoding.UTF8;
-
-        public override void Write(char value)
-        {
-            lock (_buffer) _buffer.Append(value);
-        }
-
-        public override void Write(char[] buffer, int index, int count)
-        {
-            lock (_buffer) _buffer.Append(buffer, index, count);
-        }
-
-        public override void Write(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return;
-            lock (_buffer) _buffer.Append(value);
-        }
-
-        public string Drain()
-        {
-            lock (_buffer)
-            {
-                var s = _buffer.ToString();
-                _buffer.Clear();
-                return s;
-            }
-        }
     }
 }

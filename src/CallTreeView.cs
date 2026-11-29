@@ -47,22 +47,16 @@ public sealed class CallTreeView : FrameworkElement
     private static readonly Brush PathFill = Palette.Freeze(Color.FromRgb(0xFF, 0xF3, 0xC4));
     private static readonly Brush ThrewFill = Palette.Freeze(Color.FromRgb(0xFF, 0xEB, 0xEE));
     private static readonly Brush TextBrush = Palette.Freeze(Color.FromRgb(0x26, 0x32, 0x38));
-    private static readonly Brush SubBrush = Palette.Freeze(Color.FromRgb(0x90, 0x90, 0x90));
-    private static readonly Brush ResultBrush = Palette.Freeze(Color.FromRgb(0x2E, 0x7D, 0x32));
-    private static readonly Brush RepeatBrush = Palette.Freeze(Color.FromRgb(0x8E, 0x24, 0xAA));
-    private static readonly Pen CurrentPen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xF5, 0x7C, 0x00)), 2.5));
-    private static readonly Pen PathPen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 1.5));
-    private static readonly Pen DonePen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xB0, 0xBE, 0xC5)), 1));
-    private static readonly Pen ThrewPen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xE5, 0x39, 0x35)), 1.5));
-    private static readonly Pen EdgePen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xCF, 0xD8, 0xDC)), 1));
-    private static readonly Pen PathEdgePen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 2.5));
-    private static readonly Pen EllipsisPen = Frozen(new Pen(Palette.Freeze(Color.FromRgb(0xB0, 0xB0, 0xB0)), 1) { DashStyle = DashStyles.Dash });
-
-    private static Pen Frozen(Pen pen)
-    {
-        pen.Freeze();
-        return pen;
-    }
+    private static readonly Brush SubBrush = Palette.Muted;
+    private static readonly Brush ResultBrush = Palette.Green;
+    private static readonly Brush RepeatBrush = Palette.Purple;
+    private static readonly Pen CurrentPen = Palette.Pen(Palette.CurrentStroke, 2.5);
+    private static readonly Pen PathPen = Palette.Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 1.5);
+    private static readonly Pen DonePen = Palette.Pen(Palette.Border, 1);
+    private static readonly Pen ThrewPen = Palette.Pen(Palette.Danger, 1.5);
+    private static readonly Pen EdgePen = Palette.Pen(Palette.GridLine, 1);
+    private static readonly Pen PathEdgePen = Palette.Pen(Palette.Freeze(Color.FromRgb(0xF9, 0xA8, 0x25)), 2.5);
+    private static readonly Pen EllipsisPen = Palette.Pen(Palette.Axis, 1, dashed: true);
 
     public void ShowMessage(string? message)
     {

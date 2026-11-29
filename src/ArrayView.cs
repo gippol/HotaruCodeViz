@@ -50,17 +50,17 @@ public sealed class ArrayView : FrameworkElement
     private double BarAreaH => _items.Count > 1 ? 105 : 150;
     private static readonly Typeface Face = new(new FontFamily("Consolas, Meiryo UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface BoldFace = new(new FontFamily("Meiryo UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Brush TextBrush = Palette.Freeze(Color.FromRgb(0x33, 0x33, 0x33));
-    private static readonly Brush SubTextBrush = Palette.Freeze(Color.FromRgb(0x88, 0x88, 0x88));
+    private static readonly Brush TextBrush = Palette.Text;
+    private static readonly Brush SubTextBrush = Palette.SubText;
     private static readonly Brush BarBrush = Palette.Freeze(Color.FromRgb(0x90, 0xA4, 0xAE));
     private static readonly Brush ChangedBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xA7, 0x26));
     private static readonly Brush InfBrush = Palette.Freeze(Color.FromRgb(0xE0, 0xE0, 0xE0));
     private static readonly Brush TrueBrush = Palette.Freeze(Color.FromRgb(0x66, 0xBB, 0x6A));
     private static readonly Brush FalseBrush = Palette.Freeze(Color.FromRgb(0xEE, 0xEE, 0xEE));
     private static readonly Brush WallBrush = Palette.Freeze(Color.FromRgb(0x45, 0x5A, 0x64));
-    private static readonly Pen GridPen = new Pen(Palette.Freeze(Color.FromRgb(0xCF, 0xD8, 0xDC)), 1).Frozen();
-    private static readonly Pen AxisPen = new Pen(Palette.Freeze(Color.FromRgb(0xB0, 0xB0, 0xB0)), 1).Frozen();
-    private static readonly Pen ChangedPen = new Pen(Palette.Freeze(Color.FromRgb(0xEF, 0x6C, 0x00)), 2).Frozen();
+    private static readonly Pen GridPen = Palette.Pen(Palette.GridLine, 1);
+    private static readonly Pen AxisPen = Palette.Pen(Palette.Axis, 1);
+    private static readonly Pen ChangedPen = Palette.Pen(Palette.ChangedStroke, 2);
 
     private static readonly Brush[] PointerBrushes =
     {
@@ -179,7 +179,7 @@ public sealed class ArrayView : FrameworkElement
         return age;
     }
 
-    private static readonly Brush RecentBrush = Palette.Freeze(Color.FromRgb(0xFF, 0xE0, 0xB2));
+    private static readonly Brush RecentBrush = Palette.ChangedBack;
 
     // ======================= レイアウト =======================
 
@@ -534,14 +534,5 @@ public sealed class ArrayView : FrameworkElement
         else if (alignRight > 0) x += alignRight - ft.Width;
         dc.DrawText(ft, new Point(x, y));
         return ft;
-    }
-}
-
-internal static class PenExtensions
-{
-    public static Pen Frozen(this Pen pen)
-    {
-        pen.Freeze();
-        return pen;
     }
 }

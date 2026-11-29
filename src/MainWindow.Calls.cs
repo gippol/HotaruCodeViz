@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 
 namespace HotaruCodeViz;
@@ -205,14 +205,5 @@ public partial class MainWindow
     {
         if (_calls is null) return;
         UpdateCalls(Tracer.StepCount + 1);
-    }
-
-    private void ViewTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (e.OriginalSource != ViewTabs) return; // 中の ListView などの SelectionChanged も上がってくる
-        if (CallTabVisible) RefreshCallTree();
-        ShowFlowTab();
-        ShowLoweredTab();
-        ShowIlTab();
     }
 }
