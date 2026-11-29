@@ -109,6 +109,55 @@ public partial class MainWindow
         TestExpectedBox.Focus();
     }
 
+    /// <summary>AtCoder の問題ページをコピーしたものから、入力例と出力例の組をケースとして取り込む。</summary>
+    private void PasteAtCoder_Click(object sender, RoutedEventArgs e)
+    {
+        string? html = null, text = null;
+        try
+        {
+            if (Clipboard.ContainsData(DataFormats.Html)) html = ClipboardHtml();
+            if (Clipboard.ContainsText()) text = Clipboard.GetText();
+        }
+        catch (Exception ex) // ほかのアプリがクリップボードを使っている最中など
+        {
+            TestSummaryText.Text = $"クリップボードを読めませんでした（{ex.Message}）";
+            return;
+        }
+
+        var samples = AtCoderSamples.Parse(html, text);
+        if (samples.Count == 0)
+        {
+            TestSummaryText.Text = "クリップボードに入力例が見つかりませんでした。AtCoder の問題ページで「入力例 1」から最後の出力例までを選んでコピーしてから押してください（Ctrl+A で全部でも OK）";
+            return;
+        }
+
+        // 最初からある空のケースだけなら、置き換える
+        if (_tests.All(t => t.Input.Trim() == "" && t.Expected.Trim() == "")) _tests.Clear();
+        TestCase? first = null;
+        foreach (var s in samples)
+        {
+            var test = AddTest(s.Input, s.Output);
+            first ??= test;
+        }
+        TestList.SelectedItem = first;
+        TestList.ScrollIntoView(first);
+        StatusText.Text = $"📋 AtCoder の例を {samples.Count} 組取り込みました（例 {string.Join(", ", samples.Select(s => s.Number))}）";
+    }
+
+    /// <summary>
+    /// クリップボードの HTML（CF_HTML）は UTF-8 のバイト列なので、文字列としてではなくバイトで読んで UTF-8 として読み直す
+    /// （文字列で受け取ると、日本語が文字化けすることがある）。
+    /// </summary>
+    private static string? ClipboardHtml()
+    {
+        return Clipboard.GetData(DataFormats.Html) switch
+        {
+            MemoryStream ms => System.Text.Encoding.UTF8.GetString(ms.ToArray()).TrimEnd('\0'),
+            string s => s,
+            _ => null,
+        };
+    }
+
     private void RemoveTest_Click(object sender, RoutedEventArgs e)
     {
         if (_testing || TestList.SelectedItem is not TestCase test) return;
