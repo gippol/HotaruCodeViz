@@ -158,6 +158,46 @@
                         </ScrollViewer>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="LoweredTab" Header="🍬 書き換え後">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4">
+                            <TextBlock Text="コンパイル" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="LoweredOptCombo" SelectedIndex="0" SelectionChanged="LoweredOptCombo_SelectionChanged">
+                                <ComboBoxItem Content="Release（最適化あり：ふつうに配るとき）"/>
+                                <ComboBoxItem Content="Debug（最適化なし：このアプリで実行するとき）"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="#888" FontSize="11.5"
+                                   Text="C# のコンパイラは、foreach・ラムダ・yield・async・$&quot;…&quot; などの便利な書き方（糖衣構文）を、もっと単純なコードに書き換えてからコンパイルします。上の一覧は、このコードで見つけた書き換えと、それが何になるか。クリック（または Enter）すると元のコードの場所を選び、下の書き換えたコードの対応しそうな行へ飛びます（もう一度で次へ）。オレンジの &lt;&gt;c__DisplayClass などは、コンパイラが作った名前です。"/>
+                        <TextBlock x:Name="LoweredInfo" DockPanel.Dock="Top" Margin="8,2,8,6" TextWrapping="Wrap" Foreground="#555"/>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" MinHeight="60"/>
+                                <RowDefinition Height="5"/>
+                                <RowDefinition Height="2*" MinHeight="80"/>
+                            </Grid.RowDefinitions>
+                            <ListBox x:Name="SugarList" Grid.Row="0" HorizontalContentAlignment="Stretch"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     PreviewMouseLeftButtonUp="SugarList_PreviewMouseLeftButtonUp" KeyDown="SugarList_KeyDown">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="2,3">
+                                            <TextBlock TextWrapping="Wrap">
+                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="#E65100"/>
+                                                <Run Text="  "/>
+                                                <Run Text="{Binding Lines, Mode=OneWay}" Foreground="#888"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Foreground="#37474F" Margin="10,1,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                            <RichTextBox x:Name="LoweredBox" Grid.Row="2" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="White"/>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
                 <TabItem Header="計算量">
                     <DockPanel Margin="8,6">
                         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#555"

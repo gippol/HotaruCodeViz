@@ -40,13 +40,13 @@ public static class CodeRunner
             .Append(MetadataReference.CreateFromFile(typeof(Tracer).Assembly.Location))
             .ToArray());
 
-    public static CSharpCompilation CreateCompilation(SyntaxTree tree) =>
+    public static CSharpCompilation CreateCompilation(SyntaxTree tree, OptimizationLevel optimization = OptimizationLevel.Debug) =>
         CSharpCompilation.Create(
             "UserCode_" + Guid.NewGuid().ToString("N"),
             new[] { tree, CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions) },
             References.Value,
             new CSharpCompilationOptions(OutputKind.ConsoleApplication,
-                optimizationLevel: OptimizationLevel.Debug, allowUnsafe: true));
+                optimizationLevel: optimization, allowUnsafe: true));
 
     public static string Format(Diagnostic d)
     {

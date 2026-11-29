@@ -155,6 +155,7 @@ public partial class MainWindow : Window
         ShowIdleGraph();
         DrawGutterLater();
         InvalidateFlow();
+        InvalidateLowered();
     }
 
     private void ShowIdleGraph()
