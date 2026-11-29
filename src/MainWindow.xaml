@@ -298,6 +298,72 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="TestTab" Header="🧪 テスト">
+                    <DockPanel Margin="8,6">
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
+                                   Text="ケースごとに入力と期待する出力を書いて「全部実行」を押すと、全ケースを全速で実行して答えが合っているか調べます。行末の空白と最後の空行は無視して比べます。"/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="TestRunButton" Content="🧪 全部実行" Click="RunTests_Click" Padding="12,3" FontSize="14"/>
+                            <StackPanel x:Name="TestEditPanel" Orientation="Horizontal">
+                                <Button x:Name="TestAddButton" Content="＋ 追加" Click="AddTest_Click" Padding="8,3" Margin="8,0,0,0"/>
+                                <Button x:Name="TestFromInputButton" Content="標準入力欄から追加" Click="AddTestFromInput_Click" Padding="8,3" Margin="8,0,0,0"/>
+                                <Button x:Name="TestRemoveButton" Content="削除" Click="RemoveTest_Click" Padding="8,3" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <Button x:Name="TestToInputButton" Content="選んだケースを標準入力欄へ" Click="TestToInput_Click" Padding="8,3" Margin="8,0,0,0"
+                                    ToolTip="ケースをダブルクリックしても入ります。そのまま ▶ 実行 や ⏭ ステップ で動きを追えます"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TestSummaryText" DockPanel.Dock="Top" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="160"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="1.4*"/>
+                            </Grid.ColumnDefinitions>
+                            <ListView x:Name="TestList" FontFamily="Consolas, Meiryo UI" FontSize="13" SelectionMode="Single"
+                                      MouseDoubleClick="TestList_MouseDoubleClick">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="#" DisplayMemberBinding="{Binding Number}" Width="36"/>
+                                        <GridViewColumn Header="判定" DisplayMemberBinding="{Binding Verdict}" Width="100"/>
+                                        <GridViewColumn Header="時間" DisplayMemberBinding="{Binding Time}" Width="70"/>
+                                        <GridViewColumn Header="ステップ数" DisplayMemberBinding="{Binding Steps}" Width="110"/>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
+                            <Grid Grid.Column="2" x:Name="TestEditor" DataContext="{Binding SelectedItem, ElementName=TestList}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="入力" Margin="2,0,0,2" Foreground="{DynamicResource LabelText}"/>
+                                <TextBox Grid.Row="1" x:Name="TestInputBox" FontFamily="Consolas" FontSize="13" AcceptsReturn="True" AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Grid.Row="2" Text="期待する出力（空なら判定せずに出力だけ見ます）" Margin="2,6,0,2" Foreground="{DynamicResource LabelText}"/>
+                                <TextBox Grid.Row="3" x:Name="TestExpectedBox" FontFamily="Consolas" FontSize="13" AcceptsReturn="True" AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Text="{Binding Expected, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Grid.Row="4" Text="実際の出力" Margin="2,6,0,2" Foreground="{DynamicResource LabelText}"/>
+                                <TextBlock Grid.Row="5" Text="{Binding Detail}" Margin="2,0,0,2" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                <TextBox Grid.Row="6" IsReadOnly="True" FontFamily="Consolas" FontSize="13"
+                                         Background="{DynamicResource OutputBack}" Foreground="{DynamicResource OutputText}"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Text="{Binding Actual, Mode=OneWay}"/>
+                            </Grid>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
                 <TabItem x:Name="ArrayTab" Header="🎨 配列">
                     <DockPanel>
                         <TextBlock x:Name="SampleDescription" DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap"

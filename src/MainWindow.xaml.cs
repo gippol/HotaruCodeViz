@@ -103,10 +103,12 @@ public partial class MainWindow : Window
             if (!_running) return;
             if (_measuring)
                 StatusText.Text = $"📏 測定中… N = {_measuringN:N0}　{Tracer.StepCount:N0} ステップ";
+            else if (_testing)
+                StatusText.Text = $"🧪 テスト中… ケース {_testingNumber}　{Tracer.StepCount:N0} ステップ";
             else if (Tracer.FastForward && !Tracer.Paused)
                 StatusText.Text = $"⏩ 早送り中… {Tracer.StepCount:N0} ステップ";
-            if (!_measuring) DrawHeatmap();
-            if (!_measuring && FlowTabVisible) RefreshFlow();
+            if (!BatchRunning) DrawHeatmap();
+            if (!BatchRunning && FlowTabVisible) RefreshFlow();
             UpdateTimeline();
         };
         _uiTimer.Start();
@@ -118,6 +120,7 @@ public partial class MainWindow : Window
 
         WatchList.ItemsSource = _watch;
         InitComplexity();
+        InitTests();
         Tracer.OnHit = OnHit;
         SourceBox.Text = Sample;
         InputBox.Text = SampleInput.Replace("\n", Environment.NewLine);
@@ -244,6 +247,7 @@ public partial class MainWindow : Window
     private void Stop_Click(object sender, RoutedEventArgs e)
     {
         _measureCancel = true;
+        _testCancel = true;
         Tracer.RequestStop();
     }
 
@@ -386,15 +390,18 @@ public partial class MainWindow : Window
         bool busy = _running || _building;
         bool paused = _running && Tracer.Paused;
         bool fast = _running && Tracer.FastForward && !Tracer.Paused;
-        bool controllable = !_building && !_measuring; // 測定中は再生の操作をさせない
+        bool controllable = !_building && !BatchRunning; // 測定中・テスト中は再生の操作をさせない
 
-        RunButton.Content = _running && !_measuring ? "▶ 再開" : "▶ 実行";
+        RunButton.Content = _running && !BatchRunning ? "▶ 再開" : "▶ 実行";
         RunButton.IsEnabled = controllable && (!_running || paused || fast);
         FastButton.IsEnabled = controllable && (!_running || !fast);
         PauseButton.IsEnabled = controllable && _running && !paused;
         StepButton.IsEnabled = controllable;
         StopButton.IsEnabled = _running;
         MeasureButton.IsEnabled = !busy;
+        TestRunButton.IsEnabled = !busy;
+        TestEditPanel.IsEnabled = !_testing;
+        UpdateTestEditor();
         UpdateTimeline();
         SourceBox.IsReadOnly = busy;
         SourceBox.Background = busy ? ReadOnlySourceBrush : Palette.Background;
