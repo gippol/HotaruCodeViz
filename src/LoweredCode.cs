@@ -211,10 +211,10 @@ public static class SugarFinder
                     add("localfunc-struct", "ローカル関数（変数をつかむ）",
                         method + $"つかんだ変数（{string.Join(", ", captured)}）は <>c__DisplayClass という struct にまとめて ref で渡すので、ヒープに確保しません。",
                         "g__", node);
-                if (ContainsYield(lf)) add("yield", "yield return（イテレーター）", YieldText, "<>1__state", node);
+                if (SyntaxHelpers.ContainsYield(lf)) add("yield", "yield return（イテレーター）", YieldText, "<>1__state", node);
                 break;
             }
-            case MethodDeclarationSyntax or AccessorDeclarationSyntax when ContainsYield(node):
+            case MethodDeclarationSyntax or AccessorDeclarationSyntax when SyntaxHelpers.ContainsYield(node):
                 add("yield", "yield return（イテレーター）", YieldText, "<>1__state", node);
                 break;
             case InterpolatedStringExpressionSyntax:
@@ -378,9 +378,6 @@ public static class SugarFinder
     private static bool IsInside(ISymbol s, SyntaxNode container) =>
         s.Locations.Any(l => l.SourceTree == container.SyntaxTree && container.Span.Contains(l.SourceSpan));
 
-    private static bool ContainsYield(SyntaxNode decl) =>
-        decl.DescendantNodes(n => n == decl || n is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax))
-            .OfType<YieldStatementSyntax>().Any();
 
     private static bool IsAutoProperty(PropertyDeclarationSyntax p) =>
         p.AccessorList is { } list && list.Accessors.Count > 0 &&

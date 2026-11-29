@@ -307,7 +307,7 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         if (_model.GetDeclaredSymbol(decl) is not IMethodSymbol m) return null;
 
         // async・yield・ref 戻り値・ref 構造体（Span など）を返すものは対象外
-        if (m.IsAsync || m.ReturnsByRef || m.ReturnsByRefReadonly || ContainsYield(decl)) return null;
+        if (m.IsAsync || m.ReturnsByRef || m.ReturnsByRefReadonly || SyntaxHelpers.ContainsYield(decl)) return null;
         if (!m.ReturnsVoid && (m.ReturnType.IsRefLikeType ||
             m.ReturnType.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error)) return null;
 
@@ -320,10 +320,6 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
     }
 
     /// <summary>yield return / yield break を含む（イテレーター）か。中のラムダやローカル関数の分は数えない。</summary>
-    private static bool ContainsYield(SyntaxNode decl) =>
-        decl.DescendantNodes(n => n == decl || n is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax))
-            .OfType<YieldStatementSyntax>().Any();
-
     private static ExpressionSyntax ReturnCall(CallContext ctx, ExpressionSyntax value) =>
         InvocationExpression(
             ParseExpression($"global::HotaruCodeViz.Tracer.Return<{ctx.ReturnType}>"),
@@ -347,14 +343,6 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         return Block(enter, tryStatement.WithBlock(body.WithoutTrivia()));
     }
 
-    private static bool IsConditionRoot(ExpressionSyntax e) => e.Parent switch
-    {
-        IfStatementSyntax s => s.Condition == e,
-        WhileStatementSyntax s => s.Condition == e,
-        DoStatementSyntax s => s.Condition == e,
-        ForStatementSyntax s => s.Condition == e,
-        _ => false,
-    };
 
     // ======================= 変数ウォッチ =======================
 
@@ -566,7 +554,7 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
 
     private bool ShouldWrap(ExpressionSyntax e)
     {
-        if (_opt.NoExpr.Contains(e) || !IsWrapKind(e) || IsConditionRoot(e)) return false;
+        if (_opt.NoExpr.Contains(e) || !IsWrapKind(e) || SyntaxHelpers.IsLoopOrIfCondition(e)) return false;
         if (e.Ancestors().Any(a => a is AttributeSyntax)) return false;
         if (IsInsideNameof(e) || IsLValue(e) || IsInConditionalAccessChain(e)) return false;
 

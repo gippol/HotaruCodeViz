@@ -1,4 +1,4 @@
-<Window x:Class="HotaruCodeViz.MainWindow"
+﻿<Window x:Class="HotaruCodeViz.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HotaruCodeViz"
@@ -130,7 +130,7 @@
                                       VerticalScrollBarVisibility="Auto" Background="#FAFAFA"/>
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="ツリー">
+                <TabItem x:Name="TreeTab" Header="ツリー">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Margin="6,4" Foreground="#555">
                             <Run Text="■ ステートメント" Foreground="#1565C0"/>

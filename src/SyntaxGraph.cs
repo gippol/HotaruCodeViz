@@ -10,59 +10,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace HotaruCodeViz;
 
-/// <summary>色や表示名など、ツリーとグラフで共通の見た目。</summary>
-public static class Palette
-{
-    public static readonly Brush Statement = Freeze(Color.FromRgb(0x15, 0x65, 0xC0));
-    public static readonly Brush Expression = Freeze(Color.FromRgb(0x8E, 0x24, 0xAA));
-    public static readonly Brush Declaration = Freeze(Color.FromRgb(0x2E, 0x7D, 0x32));
-    public static readonly Brush OtherNode = Freeze(Color.FromRgb(0x37, 0x47, 0x4F));
-    public static readonly Brush Token = Freeze(Color.FromRgb(0x9E, 0x9E, 0x9E));
-    public static readonly Brush SnippetText = Freeze(Color.FromRgb(0x61, 0x61, 0x61));
-    public static readonly Brush Value = Freeze(Color.FromRgb(0xD8, 0x43, 0x15));
-    public static readonly Brush Edge = Freeze(Color.FromRgb(0xB0, 0xBE, 0xC5));
-    public static readonly Brush CollapsedBack = Freeze(Color.FromRgb(0xEC, 0xEF, 0xF1));
-
-    public static readonly Color Amber = Color.FromRgb(0xFF, 0xB3, 0x00);
-    public static readonly Color ExprPurple = Color.FromRgb(0xCE, 0x93, 0xD8);
-    public static readonly Color TrueGreen = Color.FromRgb(0x43, 0xC0, 0x4A);
-    public static readonly Color FalseRed = Color.FromRgb(0xF4, 0x43, 0x36);
-
-    public static Brush Freeze(Color c)
-    {
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
-
-    public static Brush KindBrush(SyntaxNode node) => node switch
-    {
-        StatementSyntax => Statement,
-        ExpressionSyntax => Expression,
-        MemberDeclarationSyntax or VariableDeclarationSyntax or VariableDeclaratorSyntax or ParameterSyntax => Declaration,
-        _ => OtherNode,
-    };
-
-    public static string ShortKind(SyntaxNode node) => node.Kind().ToString()
-        .Replace("Expression", "Expr").Replace("Statement", "Stmt").Replace("Declaration", "Decl");
-
-    public static string Snippet(SyntaxNode node, int max = 40)
-    {
-        var text = node.ToString();
-        var firstLine = text.Split('\n')[0].Trim();
-        if (firstLine.Length > max) return firstLine[..max] + "…";
-        return text.Contains('\n') ? firstLine + " …" : firstLine;
-    }
-
-    /// <summary>トレイル（直前に実行したノード）の色。0 が最新。</summary>
-    public static Brush TrailBrush(int index, Color latest)
-    {
-        var c = index == 0 ? latest : Amber;
-        byte alpha = index == 0 ? (byte)255 : (byte)Math.Max(20, 110 - index * 22);
-        return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
-    }
-}
-
 /// <summary>構文木を Canvas 上にグラフとして描く。</summary>
 public sealed class SyntaxGraph
 {
@@ -213,7 +160,7 @@ public sealed class SyntaxGraph
     {
         bool collapsed = Collapse && !isRoot && node is StatementSyntax;
         var l = new LayoutNode { Node = node, Collapsed = collapsed };
-        l.Kind = Palette.ShortKind(node);
+        l.Kind = SyntaxHelpers.ShortKind(node);
         l.Snippet = SnippetFor(node, collapsed);
         if (!collapsed)
             foreach (var child in node.ChildNodes())
@@ -223,7 +170,7 @@ public sealed class SyntaxGraph
 
     private static string SnippetFor(SyntaxNode n, bool collapsed)
     {
-        if (collapsed || !n.ChildNodes().Any()) return Palette.Snippet(n, 22);
+        if (collapsed || !n.ChildNodes().Any()) return SyntaxHelpers.Snippet(n, 22);
         return n switch
         {
             BinaryExpressionSyntax b => b.OperatorToken.Text,
@@ -306,7 +253,7 @@ public sealed class SyntaxGraph
             Background = normal,
             Child = panel,
             Tag = n.Node,
-            ToolTip = Palette.Snippet(n.Node, 200),
+            ToolTip = SyntaxHelpers.Snippet(n.Node, 200),
         };
         Canvas.SetLeft(border, n.X);
         Canvas.SetTop(border, n.Y);

@@ -386,7 +386,7 @@ public sealed class IlProgram
         var (start, end) = (span.StartLinePosition, span.EndLinePosition);
 
         var excluded = node.DescendantNodes()
-            .Where(d => d != node && (d is StatementSyntax || IsLoopOrIfCondition(d)))
+            .Where(d => d != node && (d is StatementSyntax || SyntaxHelpers.IsLoopOrIfCondition(d)))
             .Select(d => Tree.GetLineSpan(d.Span))
             .ToList();
 
@@ -438,15 +438,6 @@ public sealed class IlProgram
     }
 
     private static long Size(IlSequencePoint p) => (long)(p.EndLine - p.StartLine) * 100000 + (p.EndColumn - p.StartColumn);
-
-    private static bool IsLoopOrIfCondition(SyntaxNode n) => n.Parent switch
-    {
-        IfStatementSyntax s => s.Condition == n,
-        WhileStatementSyntax s => s.Condition == n,
-        DoStatementSyntax s => s.Condition == n,
-        ForStatementSyntax s => s.Condition == n,
-        _ => false,
-    };
 
     private static bool Inside(IlSequencePoint p, Microsoft.CodeAnalysis.Text.LinePosition start, Microsoft.CodeAnalysis.Text.LinePosition end) =>
         Compare(p.StartLine, p.StartColumn, start.Line, start.Character) >= 0 &&

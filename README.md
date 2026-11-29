@@ -392,9 +392,14 @@ sum += a[i];          ldloc.2   // sum   → [sum = 4]
 | `Tracer.Overflow.cs` | オーバーフロー探知機のフック（`OvAdd` / `OvMul` / `OvAddTo` など。あふれたかを調べて、回り込んだ値を返す） |
 | `MainWindow.Overflow.cs` | オーバーフローの知らせ・止まったときのステータス・実行後のまとめ |
 | `ValueFormatter.cs` | 値の文字列化（配列・コレクション・辞書・2次元配列など） |
-| `SyntaxGraph.cs` | 構文木を Canvas にグラフとして描画。共通の配色（`Palette`）もここ |
+| `SyntaxGraph.cs` | 構文木を Canvas にグラフとして描画 |
+| `Palette.cs` | アプリ全体の色。「文字」「枠」「今の場所」「変わった値」などの役割ごとに 1 回だけ決めて、各タブはその名前で使う |
+| `SyntaxHelpers.cs` | 構文木についての小さな判定（`if` / ループの条件か、イテレーターか、表示用の短い名前とコードの抜き出し） |
 | `InputGenerator.cs` | 計算量の測定用に、テンプレートから標準入力を作る |
-| `MainWindow.xaml(.cs)` | 画面と、各表示の連動 |
+| `MainWindow.xaml(.cs)` | 画面と、各表示の連動（実行の開始・ボタン・ハイライト・変数ウォッチ・タブの切り替え） |
+| `MainWindow.Source.cs` | ソースの欄：行番号とブレークポイントの余白、実行中の場所のハイライト |
+| `MainWindow.Tree.cs` | ツリータブ（子ノードは開いたときに作る・ソースのカーソルとの同期） |
+| `MainWindow.Output.cs` | ユーザーのプログラムの Console 出力をためて、まとめて書き出す |
 | `MainWindow.Complexity.cs` | ヒートマップと計算量の測定（推定・グラフ） |
 | `ArraySnapshot.cs` | 配列・List・文字列の中身のコピー（`ArrayShot`）。中身が同じなら前のコピーを使い回す |
 | `ArrayView.cs` | 🎨 配列タブの絵（棒グラフ・マス目の列・2次元のマス目、▲ や枠、変化の光） |
