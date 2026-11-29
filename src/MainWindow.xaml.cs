@@ -156,6 +156,7 @@ public partial class MainWindow : Window
         DrawGutterLater();
         InvalidateFlow();
         InvalidateLowered();
+        InvalidateIl();
     }
 
     private void ShowIdleGraph()
@@ -265,6 +266,7 @@ public partial class MainWindow : Window
     private void SourceBox_SelectionChanged(object sender, RoutedEventArgs e)
     {
         if (_running || _tree is null || _parseTimer.IsEnabled || !SourceBox.IsKeyboardFocused) return;
+        IlAtCaret();
         var token = _tree.GetRoot().FindToken(Math.Min(SourceBox.CaretIndex, Math.Max(0, SourceBox.Text.Length - 1)));
         if (token.Parent is not { } parent || EnsureItem(parent) is not { } parentItem) return;
         EnsureChildren(parentItem);
@@ -692,6 +694,7 @@ public partial class MainWindow : Window
             SetValue(node, ev.Value);
         }
         if (info.Kind != HitKind.Expression) UpdateFlow(ev, live);
+        IlOnHighlight(info);
         UpdateCalls(ev.Step);
 
         int line = LineOf(node);

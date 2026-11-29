@@ -213,5 +213,6 @@ public partial class MainWindow
         if (CallTabVisible) RefreshCallTree();
         ShowFlowTab();
         ShowLoweredTab();
+        ShowIlTab();
     }
 }

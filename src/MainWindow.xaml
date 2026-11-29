@@ -198,6 +198,41 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="IlTab" Header="🔬 IL">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4">
+                            <Button x:Name="IlFirstButton" Content="⏮ 文の最初" Click="IlFirst_Click" Padding="8,2" Margin="0,0,4,0"/>
+                            <Button x:Name="IlPrevButton" Content="◀ 1 命令戻る" Click="IlPrev_Click" Padding="8,2" Margin="0,0,4,0"/>
+                            <Button x:Name="IlNextButton" Content="1 命令進む ▶" Click="IlNext_Click" Padding="8,2" Margin="0,0,4,0" FontWeight="SemiBold"/>
+                            <Button x:Name="IlLastButton" Content="文の最後 ⏭" Click="IlLast_Click" Padding="8,2" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="IlPosText" VerticalAlignment="Center" Foreground="#555"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="#888" FontSize="11.5"
+                                   Text="IL（中間言語）は、C# をコンパイルしてできる命令です。命令は「評価スタック」に値を積んだり降ろしたりして計算します。実行して止まると（実行していなければソースの文にカーソルを置くと）その文の IL を表示します。◀ ▶ で 1 命令ずつ進めて、スタックの動きを見られます。これはこのタブの中だけの予想で、プログラムは進みません（値は変数ウォッチから予想。呼び出しの戻り値などは分かりません）。表示するのは計装を入れる前のコードを Debug でコンパイルした IL です。"/>
+                        <TextBlock x:Name="IlInfo" DockPanel.Dock="Top" Margin="8,2,8,4" TextWrapping="Wrap" Foreground="#555"/>
+                        <Border DockPanel.Dock="Top" Margin="6,0,6,6" Padding="8,6" Background="#FFF8E1" BorderBrush="#FFCA28" BorderThickness="1" CornerRadius="4">
+                            <TextBlock x:Name="IlExplain" TextWrapping="Wrap" FontSize="14"/>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*" MinWidth="150"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="2*" MinWidth="150"/>
+                            </Grid.ColumnDefinitions>
+                            <ListBox x:Name="IlList" Grid.Column="0" FontFamily="Consolas" FontSize="13"
+                                     SelectionChanged="IlList_SelectionChanged"/>
+                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#DDD"/>
+                            <DockPanel Grid.Column="2" Margin="6,0,4,0">
+                                <TextBlock DockPanel.Dock="Top" Text="評価スタック（▲ がいちばん上。緑＝今積んだ値）" FontWeight="SemiBold" Margin="2,0,0,4"/>
+                                <TextBlock x:Name="IlStoredText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#E65100" FontWeight="SemiBold" Margin="2,4,0,4"/>
+                                <TextBlock x:Name="IlPoppedText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#888" Margin="2,4,0,0"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="IlStackPanel"/>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
                 <TabItem Header="計算量">
                     <DockPanel Margin="8,6">
                         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#555"
