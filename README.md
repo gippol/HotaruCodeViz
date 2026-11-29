@@ -439,6 +439,7 @@ sum += a[i];          ldloc.2   // sum   → [sum = 4]
 | `ScreenRecorder.cs` | 画面の録画（コマを PNG で保存 → GIF / ffmpeg で音付き MP4）と ffmpeg を探す処理 |
 | `GifWriter.cs` | アニメーション GIF の小さなエンコーダ（固定パレット・差分だけ書く・LZW） |
 | `MainWindow.Recording.cs` | 録画・録音のボタン |
+| `hotaru.ico` | アプリのアイコン（`images/hotaru.png` を切り抜いて角を丸め、16〜256 px を 1 つにまとめたもの） |
 
 ## 制限事項
 
