@@ -154,6 +154,7 @@ public partial class MainWindow : Window
         InvalidateFlow();
         InvalidateLowered();
         InvalidateIl();
+        InvalidateJit();
     }
 
     private void ShowIdleGraph()
@@ -257,6 +258,7 @@ public partial class MainWindow : Window
         Tracer.RequestStop();
         AbortRecordings();
         DisposeSound();
+        CancelJit();
     }
 
     private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

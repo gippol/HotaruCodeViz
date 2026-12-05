@@ -248,6 +248,49 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="JitTab" Header="🔩 JIT">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4">
+                            <Button x:Name="JitRunButton" Content="🔩 JIT にかける" Click="JitRun_Click" Padding="10,2" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                            <TextBlock Text="JIT のかけ方" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ComboBox x:Name="JitModeCombo" SelectedIndex="0">
+                                <ComboBoxItem Content="最初から最適化（FullOpts）"/>
+                                <ComboBoxItem Content="段階的（Tier0 → Tier1：ふつうの動き方）"/>
+                                <ComboBoxItem Content="最適化なし（MinOpts）"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="8,0,8,2" TextWrapping="Wrap" Foreground="{DynamicResource HintText}" FontSize="11.5"
+                                   Text="IL は、実行するときに .NET の JIT が CPU の命令（x64 の機械語）に作り直します。「JIT にかける」を押すと、計装を入れないコードを Release でコンパイルし、別のプロセスで標準入力を渡して最後まで動かして、JIT が作った機械語を受け取ります（JIT は呼ばれたメソッドしか作らないので、通らなかったメソッドは出ません。10 秒で打ち切り）。🚧 は配列の境界チェック、📦 はヒープへの割り当て、📞 はインライン化されずに残った呼び出し、↩ はループ。行をクリックすると説明が出ます。"/>
+                        <TextBlock x:Name="JitInfo" DockPanel.Dock="Top" Margin="8,2,8,4" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
+                                   Text="「🔩 JIT にかける」を押してください。"/>
+                        <Border DockPanel.Dock="Top" Margin="6,0,6,6" Padding="8,6" Background="{DynamicResource NoteBack}" BorderBrush="{DynamicResource NoteBorder}" BorderThickness="1" CornerRadius="4">
+                            <TextBlock x:Name="JitExplain" TextWrapping="Wrap" FontSize="13.5" Text="（アセンブリの行をクリックすると、ここに説明が出ます）"/>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" MinWidth="140"/>
+                                <ColumnDefinition Width="5"/>
+                                <ColumnDefinition Width="5*" MinWidth="200"/>
+                            </Grid.ColumnDefinitions>
+                            <ListBox x:Name="JitMethodList" Grid.Column="0" HorizontalContentAlignment="Stretch"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="JitMethodList_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="2,3">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Tier}" Foreground="{DynamicResource GeneratedText}" TextWrapping="Wrap" Margin="8,1,0,0"/>
+                                            <TextBlock Text="{Binding Badges}" Foreground="{DynamicResource LabelText}" TextWrapping="Wrap" Margin="8,1,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
+                            <RichTextBox x:Name="JitAsmBox" Grid.Column="2" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DiagramBack}"
+                                         SelectionChanged="JitAsmBox_SelectionChanged"/>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
                 <TabItem x:Name="ComplexityTab" Header="計算量">
                     <DockPanel Margin="8,6">
                         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
