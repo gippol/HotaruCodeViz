@@ -13,10 +13,12 @@ namespace HotaruCodeViz;
 /// <param name="Methods">呼び出しの木に入れたメソッド（Tracer.Enter の ID → 情報）</param>
 /// <param name="Flow">制御フローグラフ（作れなかったら null）</param>
 /// <param name="OverflowIds">オーバーフローを調べている計装ポイントの ID</param>
+/// <param name="ReferenceFiles">#r で参照した DLL（実行時に読み込む）</param>
 public sealed record BuildResult(
     byte[]? Bytes, Dictionary<int, HitInfo> Map, List<string> Errors, List<string> Notes,
     Dictionary<int, int>? BreakConditionIds = null, Dictionary<int, string>? ConditionErrors = null,
-    Dictionary<int, CallTarget>? Methods = null, FlowProgram? Flow = null, HashSet<int>? OverflowIds = null);
+    Dictionary<int, CallTarget>? Methods = null, FlowProgram? Flow = null, HashSet<int>? OverflowIds = null,
+    IReadOnlyList<string>? ReferenceFiles = null);
 
 /// <summary>Roslyn でメモリ上にコンパイルして実行する。</summary>
 public static class CodeRunner
@@ -28,7 +30,8 @@ public static class CodeRunner
         "global using System; global using System.Collections.Generic; global using System.Linq; " +
         "global using System.Text; global using System.Threading.Tasks;";
 
-    private static readonly Lazy<MetadataReference[]> References = new(() =>
+    /// <summary>参照に必ず入っている .NET の DLL のパス（System.* など）。</summary>
+    private static readonly Lazy<string[]> BuiltInPaths = new(() =>
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(p =>
@@ -36,22 +39,43 @@ public static class CodeRunner
                 var name = Path.GetFileNameWithoutExtension(p);
                 return name.StartsWith("System.") || name is "System" or "mscorlib" or "netstandard" or "Microsoft.CSharp";
             })
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .Append(MetadataReference.CreateFromFile(typeof(Tracer).Assembly.Location))
+            .Append(typeof(Tracer).Assembly.Location)
             .ToArray());
 
-    public static CSharpCompilation CreateCompilation(SyntaxTree tree, OptimizationLevel optimization = OptimizationLevel.Debug) =>
+    private static readonly Lazy<MetadataReference[]> References = new(() =>
+        BuiltInPaths.Value.Select(p => (MetadataReference)MetadataReference.CreateFromFile(p)).ToArray());
+
+    /// <summary>最初から参照しているアセンブリの名前（#r で同じものを二重に参照しないため）。</summary>
+    public static readonly IReadOnlySet<string> BuiltInAssemblyNames = new HashSet<string>(
+        BuiltInPaths.Value.Select(Path.GetFileNameWithoutExtension)!, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// ソースを構文解析する。先頭の <c>#r "…"</c> は「//」に置き換えて、木に結びつける（UserReferences）。
+    /// アプリの中でユーザーのコードを解析するときは、必ずここを通す。
+    /// </summary>
+    public static SyntaxTree Parse(string source)
+    {
+        var masked = UserReferences.Mask(source, out var directives);
+        var tree = CSharpSyntaxTree.ParseText(masked, ParseOptions);
+        UserReferences.Attach(tree, directives);
+        return tree;
+    }
+
+    /// <param name="referencesFrom">#r をどの木から取るか（計装した木は元の木の #r を使う）。省略すると tree 自身</param>
+    public static CSharpCompilation CreateCompilation(SyntaxTree tree, OptimizationLevel optimization = OptimizationLevel.Debug,
+        SyntaxTree? referencesFrom = null) =>
         CSharpCompilation.Create(
             "UserCode_" + Guid.NewGuid().ToString("N"),
             new[] { tree, CSharpSyntaxTree.ParseText(GlobalUsings, ParseOptions) },
-            References.Value,
+            References.Value.Concat(UserReferences.Resolve(referencesFrom ?? tree).References),
             new CSharpCompilationOptions(OutputKind.ConsoleApplication,
                 optimizationLevel: optimization, allowUnsafe: true));
 
     public static string Format(Diagnostic d)
     {
         var pos = d.Location.GetLineSpan().StartLinePosition;
-        return $"  ({pos.Line + 1},{pos.Character + 1}) {d.Id}: {d.GetMessage()}";
+        var hint = d.Id == "CS7011" ? "（#r は、コードの先頭の using や処理より前にまとめて書いてください）" : "";
+        return $"  ({pos.Line + 1},{pos.Character + 1}) {d.Id}: {d.GetMessage()}{hint}";
     }
 
     /// <summary>
@@ -65,6 +89,9 @@ public static class CodeRunner
         IReadOnlyDictionary<int, string>? breakConditions = null, bool calls = false, bool overflow = false)
     {
         var notes = new List<string>();
+        var userRefs = UserReferences.Resolve(original);
+        if (userRefs.Errors.Count > 0)
+            return new BuildResult(null, new(), userRefs.Errors.Prepend("📎 #r で書いた DLL を読み込めません").ToList(), notes);
         var compilation = CreateCompilation(original);
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         if (errors.Count > 0)
@@ -104,7 +131,7 @@ public static class CodeRunner
 
             var tree = CSharpSyntaxTree.Create(root, ParseOptions);
             using var ms = new MemoryStream();
-            var emit = CreateCompilation(tree).Emit(ms);
+            var emit = CreateCompilation(tree, referencesFrom: original).Emit(ms);
             if (emit.Success)
             {
                 if (excluded > 0) notes.Add($"コンパイルの都合で {excluded} 箇所の計装を外しました");
@@ -127,7 +154,7 @@ public static class CodeRunner
                     notes.Add($"制御フローグラフを作れませんでした（{ex.GetType().Name}）");
                 }
                 return new BuildResult(ms.ToArray(), ins.Map, new(), notes, ins.BreakConditionIds, conditionErrors, ins.Methods, flow,
-                    ins.OverflowIds);
+                    ins.OverflowIds, userRefs.Files);
             }
 
             // エラーの場所から、原因になった Tracer.Expr / Tracer.Hit を探して外す
@@ -244,9 +271,10 @@ public static class CodeRunner
         }
     }
 
-    public static void Execute(byte[] assemblyBytes)
+    /// <param name="referenceFiles">#r で参照した DLL（BuildResult.ReferenceFiles）</param>
+    public static void Execute(byte[] assemblyBytes, IReadOnlyList<string>? referenceFiles = null)
     {
-        var alc = new AssemblyLoadContext("UserCode", isCollectible: true);
+        var alc = UserReferences.CreateLoadContext(referenceFiles ?? []);
         try
         {
             var asm = alc.LoadFromStream(new MemoryStream(assemblyBytes));

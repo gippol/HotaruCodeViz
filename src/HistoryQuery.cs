@@ -297,7 +297,6 @@ public static class QueryParser
         if (tokens[i].Type != T.End) throw Error($"「{tokens[i].Text}」の前で式が終わっています（&& か || でつないでください）", tokens[i]);
         return e;
 
-        Token Peek() => tokens[i];
         bool Is(string op) => tokens[i].Type == T.Op && tokens[i].Text == op;
         Token Next() => tokens[i++];
         Token Expect(string op, string what)
