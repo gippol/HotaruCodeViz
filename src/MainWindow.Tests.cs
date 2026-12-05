@@ -296,7 +296,7 @@ public partial class MainWindow
                 var sw = Stopwatch.StartNew();
                 try
                 {
-                    CodeRunner.Execute(bytes);
+                    CodeRunner.Execute(bytes, result.ReferenceFiles);
                 }
                 catch (StepLimitExceededException)
                 {

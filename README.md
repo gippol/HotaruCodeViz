@@ -31,6 +31,7 @@ dotnet run
 | ⏸ 一時停止 | 自動再生や早送りを止める |
 | ⏭ ステップ | 1歩だけ進む（止まっている状態から押すと、一時停止の状態で実行を始める） |
 | ⏹ 停止 | 実行を打ち切る |
+| 📎 DLL | 自分の DLL を選んで、コードの先頭に `#r "…"` を書き足す（→「自分の DLL を読み込む」） |
 | 待ち時間 | 1歩ごとの待ち時間（0〜1500ms）。実行中でも変更できる。30ms 未満では画面の更新を 1 秒に 30 回までに間引く |
 | 変数ウォッチ / 式の値 | 機能のオン・オフ（次の実行から反映） |
 | 行番号の欄をクリック / F9 | その行にブレークポイント（赤い点）を付け外しする。実行中でも変更できる |
@@ -38,15 +39,34 @@ dotnet run
 
 ### 使えるライブラリ
 
-貼り付けたコードで使えるのは、**.NET 10 の標準ライブラリのうち、アセンブリ名が `System` で始まるもの**と、`mscorlib` / `netstandard` / `Microsoft.CSharp` です（`CodeRunner.cs` の `References` で、実行中のランタイムのアセンブリから名前で選んでいます）。
+貼り付けたコードで使えるのは、**.NET 10 の標準ライブラリのうち、アセンブリ名が `System` で始まるもの**と、`mscorlib` / `netstandard` / `Microsoft.CSharp` です（`CodeRunner.cs` の `BuiltInPaths` で、実行中のランタイムのアセンブリから名前で選んでいます）。
 
 | | 例 |
 |---|---|
 | 使える | コレクション（`List` / `Dictionary` / `PriorityQueue` など）、LINQ、`System.Text`、`System.Text.RegularExpressions`、`System.Numerics`（`BigInteger` など）、`System.Text.Json`、`System.Xml.Linq`、`System.IO`、`System.Net.Http`、`System.Threading.Tasks`、`System.Diagnostics`（`Stopwatch` など）、`System.Security.Cryptography`、`dynamic`、`unsafe` |
-| 使えない | NuGet パッケージ（このアプリが使っている NAudio や Roslyn も）、名前が `Microsoft.` で始まる標準アセンブリ（`Microsoft.Win32.Registry` など）、WPF の本体（`PresentationFramework` など） |
+| 使えない | NuGet パッケージ（このアプリが使っている NAudio や Roslyn も。DLL があれば下の `#r` で使えます）、名前が `Microsoft.` で始まる標準アセンブリ（`Microsoft.Win32.Registry` など）、WPF の本体（`PresentationFramework` など） |
 
 - 最初から `using` してある名前空間：`System` / `System.Collections.Generic` / `System.Linq` / `System.Text` / `System.Threading.Tasks`。ほかの名前空間（`System.Numerics` など）は自分で `using` を書いてください。
 - コンソールアプリとしてコンパイルするので、ウィンドウを出すコード（WinForms など）はまともに動きません。
+
+#### 自分の DLL を読み込む（📎 DLL / `#r`）
+
+コードの先頭に `#r "DLL のフルパス"` と書くと、その DLL の中のクラスやメソッドが使えます。ツールバーの **📎 DLL** で DLL を選ぶと、この行を書き足します（複数選べます）。
+
+```csharp
+#r "C:\work\MyLib\bin\Debug\net10.0\MyLib.dll"
+using MyLib;
+
+Console.WriteLine(Greeter.Hello("hotaru"));
+```
+
+- `#r` は、コードの先頭（`using` や処理より前）にまとめて書きます。間に空行や `//` のコメントは入れてかまいません。パスには `%USERPROFILE%` のような環境変数も使えます。
+- DLL が依存している DLL は、**同じフォルダにあれば** 自動で読み込みます（`bin\Debug\net10.0` をそのまま指せば動きます）。
+- DLL はメモリに読み込むので、ファイルはロックされません。ライブラリ側を作り直してから ▶ 実行し直せば、新しいほうが使われます。
+- 光るのは自分のコードだけです。DLL の中は計装しないので、呼び出しは 1 歩で終わります（🌳 呼び出しタブにも出ません）。
+- 🔬 IL・🍬 書き換え後・🔩 JIT・🧪 テスト・計算量の測定でも、同じ `#r` が使われます（🔩 JIT では DLL を作業フォルダにコピーして動かします）。
+- 使えるのは .NET の DLL です。.NET Framework 専用の DLL は、読み込めても途中で動かないことがあります。C や C++ のネイティブ DLL は `#r` できませんが、`#r` した DLL と同じフォルダにあれば、その中の `DllImport` からは使えます（🔩 JIT タブでは使えません。コピーするのは .NET の DLL だけです）。
+- NuGet のパッケージ名での指定（`#r "nuget: …"`）はできません。パッケージの DLL を直接指してください。
 
 ### アルゴリズム図鑑（📚 図鑑 と 🎨 配列タブ）
 
@@ -499,6 +519,8 @@ AtCoder の**問題ページ**（`https://atcoder.jp/contests/abc086/tasks/abc08
 |---|---|
 | `Instrumenter.cs` | 構文木を書き換えて `Tracer` の呼び出しを差し込む。どの式を包めるか、どの変数を見せるかの判定もここ |
 | `CodeRunner.cs` | コンパイル（計装と、失敗時のやり直しを含む）と、回収できる `AssemblyLoadContext` での実行 |
+| `UserReferences.cs` | 📎 `#r` の DLL：先頭の `#r` を同じ長さの `//` に置き換えて構文木に結びつける、DLL を読んで参照にする（同じフォルダの依存 DLL も）、実行時に DLL を優先して読み込む `AssemblyLoadContext` |
+| `MainWindow.References.cs` | 📎 DLL ボタン（選んだ DLL を `#r` の行として書き足す） |
 | `Tracer.cs` | 実行中のコードから呼ばれるフック。UI への通知、待ち時間、一時停止、ステップ実行、停止 |
 | `Tracer.Overflow.cs` | オーバーフロー探知機のフック（`OvAdd` / `OvMul` / `OvAddTo` など。あふれたかを調べて、回り込んだ値を返す） |
 | `MainWindow.Overflow.cs` | オーバーフローの知らせ・止まったときのステータス・実行後のまとめ |
@@ -549,7 +571,7 @@ AtCoder の**問題ページ**（`https://atcoder.jp/contests/abc086/tasks/abc08
 ## 制限事項
 
 - 対応言語は C# だけです。
-- 使えるライブラリは .NET の標準ライブラリの一部だけです。NuGet パッケージや手元の DLL は追加できません（→「使えるライブラリ」）。
+- 使えるライブラリは .NET の標準ライブラリの一部と、`#r` で読み込んだ DLL です。NuGet のパッケージ名では追加できません（→「使えるライブラリ」）。
 - `=>` で書いたメソッドやプロパティの本体は、ステートメント単位では光りません（中の式は光ります）。
 - 計装しているぶん、早送りでも普通の実行よりは遅くなります（各ステップで呼び出しが1回増え、変数ウォッチ用の配列も作るため）。
 - ブレークポイントは行番号で覚えています。止めたあとにコードを編集して行がずれても、ブレークポイントはその行番号に残ったままです。

@@ -147,7 +147,7 @@ public partial class MainWindow
     /// <summary>かんたんモードで隠すもの（ツールバー）。実行・一時停止・ステップ・停止・図鑑・待ち時間・音は残す。</summary>
     private UIElement[] AdvancedTools =>
     [
-        FastButton,
+        FastButton, DllButton,
         WatchCheck, ExprCheck, OverflowCheck, SoundSep,
         RecordCheck, HeatmapCheck, RecordSep,
         RecordVideoButton, RecordAudioButton,

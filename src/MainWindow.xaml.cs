@@ -135,7 +135,7 @@ public partial class MainWindow : Window
 
     private void Parse()
     {
-        _tree = CSharpSyntaxTree.ParseText(SourceBox.Text, CodeRunner.ParseOptions);
+        _tree = CodeRunner.Parse(SourceBox.Text);
         _items.Clear();
         _treeValueLabels.Clear();
         _values.Clear();
@@ -354,7 +354,7 @@ public partial class MainWindow : Window
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                CodeRunner.Execute(bytes);
+                CodeRunner.Execute(bytes, result.ReferenceFiles);
                 Tracer.Flow?.Finish(); // 最後のブロックから「終了」までの道筋を数える
                 message = "✅ 実行終了";
             }

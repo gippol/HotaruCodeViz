@@ -18,6 +18,8 @@
             <TextBlock Text="📚 図鑑" VerticalAlignment="Center" Margin="4,0" FontSize="14"/>
             <ComboBox x:Name="SampleCombo" Width="170" VerticalAlignment="Center" SelectionChanged="SampleCombo_SelectionChanged"
                       ToolTip="アルゴリズムのサンプルを読み込む（コードと入力が入れ替わります）"/>
+            <Button x:Name="DllButton" Content="📎 DLL" Click="DllButton_Click" Padding="8,3" Margin="4,0,0,0" FontSize="14"
+                    ToolTip="自分の DLL を読み込む：選んだ DLL を、コードの先頭に #r &quot;C:\…\Lib.dll&quot; と書き足します（手で書いてもよい）。中のクラスやメソッドがそのまま使えます（DLL の中は光りません）"/>
             <Separator x:Name="SpeedSep"/>
             <TextBlock Text="待ち時間" VerticalAlignment="Center" Margin="8,0,4,0"/>
             <Slider x:Name="SpeedSlider" Width="150" Minimum="0" Maximum="1500" Value="400"

@@ -43,7 +43,7 @@ public partial class MainWindow
     private async void RunJit()
     {
         // 入力の途中（まだ Parse していない）かもしれないので、今の文字から作る
-        var tree = CSharpSyntaxTree.ParseText(SourceBox.Text, CodeRunner.ParseOptions);
+        var tree = CodeRunner.Parse(SourceBox.Text);
         var mode = (JitMode)Math.Max(0, JitModeCombo.SelectedIndex);
         var stdin = InputBox.Text;
 
@@ -327,7 +327,7 @@ public partial class MainWindow
     {
         // _tree は入力が止まってから作り直すので、今の文字と比べる
         if (_jitTree is null || _jitCancel is not null) return;
-        JitInfo.Text = SourceBox.Text == _jitTree.ToString()
+        JitInfo.Text = UserReferences.Mask(SourceBox.Text, out _) == _jitTree.ToString()
             ? _jitSummary
             : "⚠ コードが変わりました。下は前のコードの機械語です。もう一度「🔩 JIT にかける」を押してください。";
     }

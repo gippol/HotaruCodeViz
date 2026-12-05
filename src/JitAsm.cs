@@ -72,6 +72,9 @@ public static class JitAsm
     public static async Task<JitResult> RunAsync(SyntaxTree tree, string stdin, JitMode mode, CancellationToken cancel)
     {
         var sw = Stopwatch.StartNew();
+        var userRefs = UserReferences.Resolve(tree);
+        if (userRefs.Errors.Count > 0)
+            return Fail("#r で書いた DLL を読み込めません：\n" + string.Join("\n", userRefs.Errors), sw);
         var compilation = CodeRunner.CreateCompilation(tree, OptimizationLevel.Release);
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         if (errors.Count > 0)
@@ -95,6 +98,13 @@ public static class JitAsm
                 if (!emit.Success)
                     return Fail("コンパイルできませんでした：\n" + string.Join("\n",
                         emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Take(10).Select(CodeRunner.Format)), sw);
+            }
+            // #r の DLL は、子プロセスが見つけられるように同じフォルダへ置く（deps.json がなければ、アプリのフォルダから探す）
+            foreach (var file in userRefs.Files)
+            {
+                File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), overwrite: true);
+                var pdb = Path.ChangeExtension(file, ".pdb");
+                if (File.Exists(pdb)) File.Copy(pdb, Path.Combine(dir, Path.GetFileName(pdb)), overwrite: true);
             }
             File.WriteAllText(Path.Combine(dir, compilation.AssemblyName + ".runtimeconfig.json"),
                 System.Text.Json.JsonSerializer.Serialize(new
