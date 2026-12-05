@@ -90,6 +90,7 @@ public partial class MainWindow
     private IEnumerable<(int Line, Rect Rect)> VisibleLines()
     {
         int first = SourceBox.GetFirstVisibleLineIndex(), last = SourceBox.GetLastVisibleLineIndex();
+        last = Math.Min(last, SourceBox.LineCount - 1); // テーマの切り替え直後などは、並べ直すまで行が 0 行になる
         if (first < 0 || last < 0) yield break;
         for (int line = first; line <= last; line++)
         {
@@ -181,6 +182,8 @@ public partial class MainWindow
         var stroke = new SolidColorBrush(_sourceColor);
         int startLine = SourceBox.GetLineIndexFromCharacterIndex(span.Start);
         int endLine = SourceBox.GetLineIndexFromCharacterIndex(Math.Max(span.Start, span.End - 1));
+        endLine = Math.Min(endLine, SourceBox.LineCount - 1); // 並べ直す前は行が 0 行（-1 が返る）
+        if (startLine < 0 || endLine < 0) return;
 
         for (int line = startLine; line <= endLine; line++)
         {

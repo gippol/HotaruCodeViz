@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- RPG 風の画面のドット文字（SIL Open Font License。Fonts\DotGothic16-OFL.txt） -->
+    <Resource Include="Fonts\DotGothic16-Regular.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="ICSharpCode.Decompiler" Version="11.2.0.10050" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageReference Include="NAudio" Version="2.2.1" />

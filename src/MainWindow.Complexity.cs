@@ -113,7 +113,9 @@ public partial class MainWindow
         Color a = Color.FromRgb(255, 241, 118), b = Color.FromRgb(255, 152, 0), c = Color.FromRgb(229, 57, 53);
         var (from, to, u) = t < 0.5 ? (a, b, t / 0.5) : (b, c, (t - 0.5) / 0.5);
         byte Lerp(byte x, byte y) => (byte)(x + (y - x) * u);
-        return Color.FromArgb((byte)(60 + 90 * t), Lerp(from.R, to.R), Lerp(from.G, to.G), Lerp(from.B, to.B));
+        // RPG 風の真っ黒な地では色が強く出て文字が読みにくいので、薄く重ねる
+        byte alpha = Palette.IsRetro ? (byte)(35 + 45 * t) : (byte)(60 + 90 * t);
+        return Color.FromArgb(alpha, Lerp(from.R, to.R), Lerp(from.G, to.G), Lerp(from.B, to.B));
     }
 
     // ======================= 計算量の測定 =======================

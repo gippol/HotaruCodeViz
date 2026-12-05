@@ -2,13 +2,14 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace HotaruCodeViz;
 
-// 表示の切り替え：ダークモードとかんたんモード（設定は次に開いたときも残す）
+// 表示の切り替え：ダークモード・RPG 風・かんたんモード（設定は次に開いたときも残す）
 public partial class MainWindow
 {
-    private sealed record ViewSettings(bool Easy = false, bool Dark = false);
+    private sealed record ViewSettings(bool Easy = false, bool Dark = false, bool Retro = false);
 
     private static readonly string SettingsPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HotaruCodeViz", "settings.json");
@@ -29,7 +30,7 @@ public partial class MainWindow
         {
             settings = new(); // 壊れていたら初期設定で開く
         }
-        SetTheme(settings.Dark);
+        SetTheme(settings.Dark, settings.Retro);
         return settings;
     }
 
@@ -38,8 +39,10 @@ public partial class MainWindow
     {
         _applyingSettings = true;
         DarkCheck.IsChecked = settings.Dark;
+        RetroCheck.IsChecked = settings.Retro;
         EasyCheck.IsChecked = settings.Easy;
         _applyingSettings = false;
+        ApplyRetroWindow(settings.Retro);
         ApplyEasyMode(settings.Easy);
         Palette.Changed += OnThemeChanged;
     }
@@ -49,7 +52,7 @@ public partial class MainWindow
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new ViewSettings(EasyCheck.IsChecked == true, DarkCheck.IsChecked == true)));
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new ViewSettings(EasyCheck.IsChecked == true, DarkCheck.IsChecked == true, RetroCheck.IsChecked == true)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -62,21 +65,42 @@ public partial class MainWindow
     private void DarkCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_applyingSettings) return;
-        SetTheme(DarkCheck.IsChecked == true);
+        SetTheme(DarkCheck.IsChecked == true, RetroCheck.IsChecked == true);
         SaveSettings();
     }
 
+    // ================= RPG 風 =================
+
+    private void RetroCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_applyingSettings) return;
+        bool retro = RetroCheck.IsChecked == true;
+        SetTheme(DarkCheck.IsChecked == true, retro);
+        ApplyRetroWindow(retro);
+        SaveSettings();
+    }
+
+    /// <summary>RPG 風のときだけ使うコントロールの見た目（黒地に白い枠・▶ のカーソル）。</summary>
+    private static readonly ResourceDictionary RetroStyles = new() { Source = new Uri("pack://application:,,,/RetroTheme.xaml") };
+
     /// <summary>
-    /// 標準のコントロール（ボタン・入力欄・スクロールバーなど）は WPF の Fluent テーマの暗い版に、
-    /// 明るいときは今までどおりの見た目（テーマなし）にする。自分で描く図の色は Palette が切り替える。
+    /// 標準のコントロール（ボタン・入力欄・スクロールバーなど）は、暗いときは WPF の Fluent テーマの暗い版に、
+    /// RPG 風のときは RetroTheme.xaml の見た目に、明るいときは今までどおりの見た目（テーマなし）にする。
+    /// 自分で描く図の色と字体は Palette が切り替える。
     /// </summary>
-    private static void SetTheme(bool dark)
+    private static void SetTheme(bool dark, bool retro)
     {
 #pragma warning disable WPF0001 // ThemeMode はまだ試験的な API
-        Application.Current.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.None;
+        Application.Current.ThemeMode = dark && !retro ? ThemeMode.Dark : ThemeMode.None;
 #pragma warning restore WPF0001
-        Palette.SetDark(dark);
+        var merged = Application.Current.Resources.MergedDictionaries;
+        if (retro && !merged.Contains(RetroStyles)) merged.Add(RetroStyles);
+        if (!retro) merged.Remove(RetroStyles);
+        Palette.SetTheme(dark, retro);
     }
+
+    /// <summary>RPG 風はいつも暗いので、ダークのスイッチは使えなくする。</summary>
+    private void ApplyRetroWindow(bool retro) => DarkCheck.IsEnabled = !retro;
 
     /// <summary>テーマが変わったら、色を覚えている表示をすべて描き直す。</summary>
     private void OnThemeChanged()
@@ -91,10 +115,16 @@ public partial class MainWindow
         FlowPanel.InvalidateVisual();
         CallTree.InvalidateVisual();
         MemoryPanel.InvalidateVisual();
-        DrawGutter();
-        DrawSourceHighlight();
-        DrawHeatmap();
         DrawChart();
+
+        // ソース欄に重ねる表示は、ソース欄の見た目（テンプレート）が入れ替わって並べ直されたあとに描く。
+        // すぐに描くと、まだ行が 0 行のソース欄に行の位置を聞くことになる
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            DrawGutter();
+            DrawSourceHighlight();
+            DrawHeatmap();
+        });
 
         // 書き換え後と IL は、色を付けた文字で作ってあるので作り直す
         InvalidateLowered();

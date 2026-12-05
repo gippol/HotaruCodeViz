@@ -12,6 +12,7 @@ param(
   [switch]$Build,
   [switch]$Dark,
   [switch]$Easy,
+  [switch]$Retro,
   [string]$OutDir = (Join-Path $env:TEMP "HotaruCodeViz-drive\out"),
   [string]$ShotDir = (Join-Path $env:TEMP "HotaruCodeViz-drive\shots"),
   [switch]$NoMaximize
@@ -52,7 +53,7 @@ $backup = Join-Path $env:TEMP "HotaruCodeViz-drive\settings.bak"
 $hadSettings = Test-Path $settings
 if ($hadSettings) { Copy-Item $settings $backup -Force }
 New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
-$json = '{"Easy":' + "$($Easy.IsPresent)".ToLower() + ',"Dark":' + "$($Dark.IsPresent)".ToLower() + '}'
+$json = '{"Easy":' + "$($Easy.IsPresent)".ToLower() + ',"Dark":' + "$($Dark.IsPresent)".ToLower() + ',"Retro":' + "$($Retro.IsPresent)".ToLower() + '}'
 [System.IO.File]::WriteAllText($settings, $json)
 
 $proc = $null
