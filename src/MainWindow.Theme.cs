@@ -131,6 +131,7 @@ public partial class MainWindow
         InvalidateIl();
         ShowLoweredTab();
         ShowIlTab();
+        RedrawJit();
     }
 
     // ================= かんたんモード =================
