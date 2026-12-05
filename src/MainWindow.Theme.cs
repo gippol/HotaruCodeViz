@@ -132,6 +132,7 @@ public partial class MainWindow
         ShowLoweredTab();
         ShowIlTab();
         RedrawJit();
+        DrawQueryMarks();
     }
 
     // ================= かんたんモード =================
@@ -161,6 +162,7 @@ public partial class MainWindow
         var visibility = easy ? Visibility.Collapsed : Visibility.Visible;
         foreach (var element in AdvancedTools) element.Visibility = visibility;
         TimelineBar.Visibility = visibility;
+        QueryBar.Visibility = visibility;
         HeatOverlay.Visibility = visibility; // 「未実行」の札は、はじめての人には多すぎる
 
         foreach (var tab in ViewTabs.Items.OfType<TabItem>())
