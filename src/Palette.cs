@@ -116,8 +116,8 @@ public static class Palette
         ("NoteBack", 0xFFFFF8E1, 0xFF3A3424, 0xFF000000),    // IL の説明の箱
         ("NoteBorder", 0xFFFFCA28, 0xFF8A6D1A, 0xFFFCFCFC),
         ("ChangedRow", 0xFFFFF3C4, 0xFF4A4020, 0xFF583000),  // 変数ウォッチの変わった行
-        ("OutputBack", 0xFF1E1E1E, 0xFF141414, 0xFF000000),
-        ("OutputText", 0xFFE0E0E0, 0xFFE0E0E0, 0xFFFCFCFC),
+        ("OutputBack", 0xFFF5F7F9, 0xFF141414, 0xFF000000),
+        ("OutputText", 0xFF263238, 0xFFE0E0E0, 0xFFFCFCFC),
         ("StatementText", 0xFF1565C0, 0xFF569CD6, 0xFF3CBCFC),
         ("ExpressionText", 0xFF8E24AA, 0xFFC586C0, 0xFFF878F8),
         ("DeclarationText", 0xFF2E7D32, 0xFF6CC070, 0xFF58D854),
