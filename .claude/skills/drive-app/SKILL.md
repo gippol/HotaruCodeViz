@@ -1,6 +1,6 @@
 ---
 name: drive-app
-description: HotaruCodeViz を実際に起動して UI Automation で操作し、スクリーンショットを撮る。画面での動作確認・見た目の確認（ダーク / かんたんモード・タブ・図）、「画面を見せて」「スクショ」と言われたときに使う。
+description: HotaruCodeViz を実際に起動して UI Automation で操作し、スクリーンショットを撮る。画面での動作確認・見た目の確認（ダーク / RPG 風 / かんたんモード・タブ・図）、「画面を見せて」「スクショ」と言われたときに使う。
 ---
 
 # HotaruCodeViz を画面で動かす
@@ -21,7 +21,7 @@ pwsh -NoProfile -File .claude\skills\drive-app\scripts\drive.ps1 -Build -Dark -S
 4. 文字で分かることは `read:` で出して確かめる（ステータス・出力・変数ウォッチの見出しなど）。最後に `status:` が必ず出る。
 
 終了時には（途中で失敗しても）プロセスを止め、`%APPDATA%\HotaruCodeViz\settings.json` を元に戻す。
-起動時の設定は `-Dark` / `-Easy` で決まる（付けなければ明るい・ふつうのモード）。
+起動時の設定は `-Dark` / `-Retro`（RPG 風）/ `-Easy` で決まる（付けなければ明るい・ふつうのモード）。
 
 ## 手順の書き方
 

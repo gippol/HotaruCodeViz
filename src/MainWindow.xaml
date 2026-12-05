@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HotaruCodeViz"
         Title="HotaruCodeViz" Height="920" Width="1550"
+        FontFamily="{DynamicResource UiFont}"
         Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
     <DockPanel x:Name="RootPanel" Background="{DynamicResource WindowBack}">
         <ToolBar DockPanel.Dock="Top" ToolBarTray.IsLocked="True">
@@ -75,6 +76,9 @@
                     <CheckBox MinWidth="0" x:Name="DarkCheck" Content="🌙 ダーク" VerticalAlignment="Center" Margin="6,0"
                               Checked="DarkCheck_Changed" Unchecked="DarkCheck_Changed"
                               ToolTip="暗い色の画面にする（夜にまぶしくない）"/>
+                    <CheckBox MinWidth="0" x:Name="RetroCheck" Content="🗡 RPG" VerticalAlignment="Center" Margin="6,0"
+                              Checked="RetroCheck_Changed" Unchecked="RetroCheck_Changed"
+                              ToolTip="昔のゲーム機の RPG のような画面にする（黒い地に白い枠、ドット文字）"/>
                 </StackPanel>
             </StatusBarItem>
             <TextBlock x:Name="StatusText" FontFamily="Consolas" FontSize="13"/>
