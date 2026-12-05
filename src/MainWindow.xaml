@@ -60,9 +60,32 @@
                 <Button x:Name="HistLatestButton" DockPanel.Dock="Left" Content="⏭ 最新" Click="HistLatest_Click" Padding="8,1" Margin="2,0,10,0" ToolTip="最新のステップへ"/>
                 <TextBlock x:Name="HistoryText" DockPanel.Dock="Right" Width="420" VerticalAlignment="Center" Margin="10,0,0,0"
                            FontFamily="Consolas" Foreground="{DynamicResource LabelText}" Text="実行すると、ここで過去のステップに戻れます"/>
-                <Slider x:Name="TimelineSlider" Minimum="0" Maximum="0" VerticalAlignment="Center" IsEnabled="False"
-                        IsMoveToPointEnabled="True" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1"
-                        ValueChanged="Timeline_ValueChanged"/>
+                <Grid>
+                    <Slider x:Name="TimelineSlider" Minimum="0" Maximum="0" VerticalAlignment="Center" IsEnabled="False"
+                            IsMoveToPointEnabled="True" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1"
+                            ValueChanged="Timeline_ValueChanged" SizeChanged="TimelineSlider_SizeChanged"/>
+                    <!-- 🔍 検索で当たったステップの印（スライダーの操作のじゃまをしない） -->
+                    <Canvas x:Name="QueryMarks" IsHitTestVisible="False" ClipToBounds="True"/>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="QueryBar" DockPanel.Dock="Top" Background="{DynamicResource PanelBack}" BorderBrush="{DynamicResource SplitterBack}" BorderThickness="0,0,0,1" Padding="8,3">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="🔍 記録を検索" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                <Button x:Name="QueryRunButton" DockPanel.Dock="Left" Content="探す" Click="QueryRun_Click" Padding="10,1" Margin="0,0,2,0"/>
+                <Button x:Name="QueryPrevButton" DockPanel.Dock="Left" Content="◀ 前" Click="QueryPrev_Click" Padding="8,1" Margin="2,0" IsEnabled="False"
+                        ToolTip="今のステップより前で、条件に合うステップへ（Shift+Enter）"/>
+                <Button x:Name="QueryNextButton" DockPanel.Dock="Left" Content="次 ▶" Click="QueryNext_Click" Padding="8,1" Margin="0,0,10,0" IsEnabled="False"
+                        ToolTip="今のステップより後で、条件に合うステップへ（Enter）"/>
+                <TextBox x:Name="QueryBox" DockPanel.Dock="Left" Width="320" FontFamily="Consolas" FontSize="13" VerticalContentAlignment="Center"
+                         KeyDown="QueryBox_KeyDown" TextChanged="QueryBox_TextChanged">
+                    <TextBox.ToolTip>
+                        <TextBlock FontFamily="Consolas" Text="巻き戻しの記録（直近 10 万ステップ）から、条件に合うステップを探します。&#x0a;値は、その文を実行する直前の変数ウォッチの値です（if の中の文でも、条件が成り立ったままなら当たります。@line で行をしぼれます）。&#x0a;&#x0a;  x > 100 &amp;&amp; i == 3        比較・&amp;&amp; ・|| ・! ・+ - * / %&#x0a;  a[i] > a[i + 1]           添字・a.Length・list.Count・d[&quot;key&quot;]&#x0a;  s == &quot;abc&quot; || c == 'x'     文字列と文字&#x0a;  changed(dp[5])            値が、同じ呼び出しの 1 つ前の文から変わった&#x0a;  @line == 12 &amp;&amp; ans &lt; 0   @line は行番号、@step はステップ番号&#x0a;  abs(x) / min(a, b) / max(a, b) / int.MaxValue&#x0a;&#x0a;Enter で次へ、Shift+Enter で前へ。"/>
+                    </TextBox.ToolTip>
+                </TextBox>
+                <TextBlock x:Name="QueryText" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource LabelText}" Text="例：x &gt; 100 &amp;&amp; i == 3、changed(dp[5])（一時停止中か実行が終わったあとに使えます）"/>
             </DockPanel>
         </Border>
 

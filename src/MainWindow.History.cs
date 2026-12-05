@@ -24,6 +24,7 @@ public partial class MainWindow
         _history = enabled ? new ExecutionHistory(HistoryCapacity) : null;
         Tracer.History = _history;
         _viewingHistory = false;
+        ClearQuery();
         UpdateTimeline();
     }
 
@@ -31,6 +32,7 @@ public partial class MainWindow
     {
         _history = null;
         _viewingHistory = false;
+        ClearQuery();
         UpdateTimeline();
     }
 
@@ -53,6 +55,8 @@ public partial class MainWindow
         HistFirstButton.IsEnabled = HistBackButton.IsEnabled = can;
         HistLatestButton.IsEnabled = can && _viewingHistory;
         HistForwardButton.IsEnabled = can && (_viewingHistory || (_running && Tracer.Paused));
+        UpdateQueryButtons();
+        if (_queryMatches.Count > 0) DrawQueryMarks(); // 記録が増えると、印の位置が変わる
 
         if (_history is null)
         {
