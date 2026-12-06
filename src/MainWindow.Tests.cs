@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -65,8 +64,8 @@ public partial class MainWindow
     private int _testingNumber;
     private readonly ObservableCollection<TestCase> _tests = new();
 
-    /// <summary>測定かテストか比較で、全速のまとめ実行をしている（再生の操作はさせない）。</summary>
-    private bool BatchRunning => _measuring || _testing || _comparing;
+    /// <summary>測定・テスト・比較・アルゴリズム比較で、全速のまとめ実行をしている（再生の操作はさせない）。</summary>
+    private bool BatchRunning => _measuring || _testing || _comparing || _algoRunning;
 
     private void InitTests()
     {
@@ -280,45 +279,16 @@ public partial class MainWindow
             {
                 if (_testCancel) break;
                 var counts = new long[pointCount];
-                Tracer.Reset();
-                // Reset は停止の合図も消すので、ここでもう一度見る（これより後に押された停止は合図が残る）
-                if (_testCancel) break;
-                Tracer.FastForward = true;
-                Tracer.Counts = counts;
-                Tracer.MaxSteps = TestStepLimit;
                 _testingNumber = test.Number;
                 var output = new LimitedWriter(TestOutputLimit);
-                Console.SetIn(new StringReader(input));
-                Console.SetOut(output);
-
-                string? error = null;
-                bool tle = false, stopped = false;
-                var sw = Stopwatch.StartNew();
-                try
-                {
-                    CodeRunner.Execute(bytes, result.ReferenceFiles);
-                }
-                catch (StepLimitExceededException)
-                {
-                    tle = true;
-                }
-                catch (ExecutionStoppedException)
-                {
-                    stopped = true;
-                }
-                catch (Exception ex)
-                {
-                    error = $"{ex.GetType().Name}: {ex.Message}";
-                }
-                var seconds = sw.Elapsed.TotalSeconds;
-                long steps = Tracer.StepCount;
+                var outcome = BatchRunner.Run(result, input, output, TestStepLimit, () => _testCancel, () => Tracer.Counts = counts);
+                if (outcome.End == BatchEnd.Cancelled) break; // まだ走らせていないケースには、結果を付けない
                 for (int i = 0; i < pointCount; i++) total[i] += counts[i];
-                if (tle) steps = Math.Min(steps, TestStepLimit); // 上限を超えた 1 歩目で止まるので
                 string actual = output.ToString();
                 bool truncated = output.Truncated;
                 var heat = (long[])total.Clone(); // 画面が読んでいる間に、次のケースで書き換えないように
-                Dispatcher.Invoke(() => FinishTest(test, expected, actual, truncated, steps, seconds, error, tle, stopped, heat));
-                if (stopped) break;
+                Dispatcher.Invoke(() => FinishTest(test, expected, actual, truncated, outcome, heat));
+                if (outcome.End == BatchEnd.Stopped) break;
             }
             Dispatcher.BeginInvoke(() =>
             {
@@ -334,26 +304,27 @@ public partial class MainWindow
         thread.Start();
     }
 
-    private void FinishTest(TestCase test, string expected, string actual, bool truncated, long steps, double seconds,
-        string? error, bool tle, bool stopped, long[] heat)
+    private void FinishTest(TestCase test, string expected, string actual, bool truncated, BatchOutcome outcome, long[] heat)
     {
+        long steps = outcome.Steps;
+        double seconds = outcome.Seconds;
         // テスト中はケースを編集・削除できないが、念のため消えたケースには結果を付けない
         if (!_tests.Contains(test)) return;
 
         test.Actual = actual;
         test.Steps = steps.ToString("N0");
         test.Time = $"{seconds:N2} 秒";
-        if (stopped)
+        if (outcome.End == BatchEnd.Stopped)
         {
             test.Verdict = "⏹ 停止";
             test.Detail = "停止しました";
         }
-        else if (tle)
+        else if (outcome.End == BatchEnd.StepLimit)
         {
             test.Verdict = "⏱ TLE";
             test.Detail = $"{TestStepLimit:N0} ステップで打ち切りました（無限ループか、計算量が大きすぎるかも）";
         }
-        else if (error is not null)
+        else if (outcome.ErrorText is { } error)
         {
             test.Verdict = "💥 RE";
             test.Detail = "例外: " + error;

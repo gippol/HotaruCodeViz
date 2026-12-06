@@ -272,7 +272,11 @@ public static class CodeRunner
     }
 
     /// <param name="referenceFiles">#r で参照した DLL（BuildResult.ReferenceFiles）</param>
-    public static void Execute(byte[] assemblyBytes, IReadOnlyList<string>? referenceFiles = null)
+    /// <returns>
+    /// エントリポイントを呼んでいる間に、このスレッドで割り当てたメモリのバイト数
+    /// （🏁 アルゴリズム比較のメモリの目安。ユーザーが作ったスレッドの分は入らない）
+    /// </returns>
+    public static long Execute(byte[] assemblyBytes, IReadOnlyList<string>? referenceFiles = null)
     {
         var alc = UserReferences.CreateLoadContext(referenceFiles ?? []);
         try
@@ -280,12 +284,15 @@ public static class CodeRunner
             var asm = alc.LoadFromStream(new MemoryStream(assemblyBytes));
             var entry = asm.EntryPoint ?? throw new InvalidOperationException("エントリポイント（Main またはトップレベルステートメント）がありません。");
             object?[]? args = entry.GetParameters().Length == 1 ? new object?[] { Array.Empty<string>() } : null;
+            long before = GC.GetAllocatedBytesForCurrentThread();
             var ret = entry.Invoke(null, args);
             if (ret is Task t) t.GetAwaiter().GetResult();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
         catch (TargetInvocationException e) when (e.InnerException is not null)
         {
             ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            throw; // Throw() は戻らないが、コンパイラには分からないので
         }
         finally
         {
