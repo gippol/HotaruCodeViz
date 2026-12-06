@@ -65,8 +65,8 @@ public partial class MainWindow
     private int _testingNumber;
     private readonly ObservableCollection<TestCase> _tests = new();
 
-    /// <summary>測定かテストで、全速のまとめ実行をしている（再生の操作はさせない）。</summary>
-    private bool BatchRunning => _measuring || _testing;
+    /// <summary>測定かテストか比較で、全速のまとめ実行をしている（再生の操作はさせない）。</summary>
+    private bool BatchRunning => _measuring || _testing || _comparing;
 
     private void InitTests()
     {

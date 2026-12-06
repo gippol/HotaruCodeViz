@@ -105,6 +105,8 @@ public partial class MainWindow : Window
                 StatusText.Text = $"📏 測定中… N = {_measuringN:N0}　{Tracer.StepCount:N0} ステップ";
             else if (_testing)
                 StatusText.Text = $"🧪 テスト中… ケース {_testingNumber}　{Tracer.StepCount:N0} ステップ";
+            else if (_comparing)
+                StatusText.Text = $"⚖ 比較中… {_comparingWhich}　{Tracer.StepCount:N0} ステップ";
             else if (Tracer.FastForward && !Tracer.Paused)
                 StatusText.Text = $"⏩ 早送り中… {Tracer.StepCount:N0} ステップ";
             if (!BatchRunning) DrawHeatmap();
@@ -121,6 +123,7 @@ public partial class MainWindow : Window
         WatchList.ItemsSource = _watch;
         InitComplexity();
         InitTests();
+        InitCompare();
         Tracer.OnHit = OnHit;
         SourceBox.Text = Sample;
         InputBox.Text = SampleInput.Replace("\n", Environment.NewLine);
@@ -249,6 +252,7 @@ public partial class MainWindow : Window
     {
         _measureCancel = true;
         _testCancel = true;
+        _compareCancel = true;
         Tracer.RequestStop();
     }
 
@@ -283,6 +287,7 @@ public partial class MainWindow : Window
         _watch.Clear();
         _prevWatch.Clear();
         WatchTitle.Text = "変数ウォッチ";
+        _compareStopStep = long.MaxValue;
 
         var tree = _tree!;
         bool watch = WatchCheck.IsChecked == true;
@@ -318,6 +323,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        BeginRun(result, bytes, mode, input, watch, overflow);
+    }
+
+    /// <summary>
+    /// コンパイルできたコードの実行を始める。result の構文木は今の _tree であること。
+    /// </summary>
+    /// <param name="pauseAtStep">このステップに来たら一時停止する（2つの解答の比較で、食い違ったところで止める）</param>
+    private void BeginRun(BuildResult result, byte[] bytes, RunMode mode, string input, bool watch, bool overflow,
+        long pauseAtStep = long.MaxValue)
+    {
         _map = result.Map;
         ArrayPanel.Clear(watch ? null : "「変数ウォッチ」がオフなので、配列の絵は出ません。");
         _uiErrorReported = false;
@@ -332,6 +347,7 @@ public partial class MainWindow : Window
         Tracer.Paused = mode == RunMode.Step;
         Tracer.FastForward = mode == RunMode.Fast;
         Tracer.DelayMs = (int)SpeedSlider.Value;
+        Tracer.PauseAtStep = pauseAtStep;
         UpdateTracerBreakpoints();
         StartHistory(RecordCheck.IsChecked == true);
         BuildHeatIndex();
@@ -402,6 +418,7 @@ public partial class MainWindow : Window
         StopButton.IsEnabled = _running;
         MeasureButton.IsEnabled = !busy;
         TestRunButton.IsEnabled = !busy;
+        CompareRunButton.IsEnabled = !busy;
         TestEditPanel.IsEnabled = !_testing;
         UpdateTestEditor();
         UpdateTimeline();
@@ -492,6 +509,7 @@ public partial class MainWindow : Window
         int line = LineOf(node);
         bool atBreakpoint = live && Tracer.Paused && info.Kind != HitKind.Expression && _breakpoints.Contains(line);
         string prefix = !live ? "🕰 過去　"
+            : Tracer.Paused && ev.Step >= _compareStopStep ? CompareStopStatus()
             : atBreakpoint ? BreakpointStatus(ev.Step, line)
             : "";
         string steps = $"ステップ {ev.Step:N0}　行 {line + 1}　" + (live && Tracer.MeasureDepth && ev.Depth > 0 ? $"深さ {ev.Depth}　" : "");
