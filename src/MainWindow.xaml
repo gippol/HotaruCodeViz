@@ -438,6 +438,64 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="CompareTab" Header="⚖ 比較">
+                    <DockPanel Margin="8,6">
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource LabelText}"
+                                   Text="左のコード（自分の解答）と、下の欄の模範解答を、標準入力欄の入力で全速で実行して比べます。同じ名前の変数の「値が変わった順」と出力を比べ、最初に食い違ったステップで自分の解答を止めます（そこから ⏭ ステップ や巻き戻しで追えます）。"/>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,0">
+                            <Button x:Name="CompareRunButton" Content="⚖ 比べて止める" Click="Compare_Click" Padding="12,3" FontSize="14" Margin="0,0,0,4"/>
+                            <Button x:Name="CompareCopyButton" Content="今のコードを模範解答欄へ" Click="CompareCopyCode_Click" Padding="8,3" Margin="8,0,0,4"
+                                    ToolTip="左のコードを下の欄に写します（写してから左を書き換えて、書き換える前と比べられます）"/>
+                            <Button x:Name="CompareSwapButton" Content="⇄ 入れ替え" Click="CompareSwap_Click" Padding="8,3" Margin="8,0,0,4"
+                                    ToolTip="左のコードと模範解答を入れ替えます（模範解答のほうを止めて見たいとき）"/>
+                            <CheckBox MinWidth="0" x:Name="CompareVarsCheck" Content="変数" IsChecked="True" VerticalAlignment="Center" Margin="12,0,0,4"
+                                      ToolTip="同じ名前の変数が、同じ順で同じ値になるかを比べます"/>
+                            <CheckBox MinWidth="0" x:Name="CompareOutputCheck" Content="出力" IsChecked="True" VerticalAlignment="Center" Margin="8,0,0,4"
+                                      ToolTip="出力を行ごとに比べます（行末の空白と最後の空行は無視）"/>
+                            <TextBlock Text="比べない変数:" VerticalAlignment="Center" Margin="12,0,4,4" Foreground="{DynamicResource LabelText}"/>
+                            <TextBox x:Name="CompareExcludeBox" Width="140" VerticalAlignment="Center" Margin="0,0,0,4" FontFamily="Consolas"
+                                     ToolTip="名前は同じでも意味が違う変数（数え方が違うループ変数など）を、カンマか空白で区切って書きます。例: i, j, tmp"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="CompareSummaryText" DockPanel.Dock="Top" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,6" TextWrapping="Wrap"/>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" MinHeight="80"/>
+                                <RowDefinition Height="5"/>
+                                <RowDefinition Height="*" MinHeight="80"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0">
+                                <TextBlock DockPanel.Dock="Top" Text="模範解答（比べる相手のコード）" Margin="2,0,0,2" Foreground="{DynamicResource LabelText}"/>
+                                <TextBox x:Name="CompareModelBox" FontFamily="Consolas" FontSize="13" AcceptsReturn="True" AcceptsTab="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                            </DockPanel>
+                            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource SplitterBack}"/>
+                            <DockPanel Grid.Row="2">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,2">
+                                    <Button x:Name="CompareStopHereButton" DockPanel.Dock="Right" Content="選んだ食い違いで止めて実行" Click="CompareStopHere_Click" Padding="8,2"
+                                            ToolTip="自分の解答を、選んだ行の食い違いのステップまで早送りして止めます（行をダブルクリックしても同じ）"/>
+                                    <TextBlock Text="比べた結果（上ほど先に食い違ったもの）" VerticalAlignment="Center" Margin="2,0,0,0" Foreground="{DynamicResource LabelText}"/>
+                                </DockPanel>
+                                <ListView x:Name="CompareList" FontFamily="Consolas, Meiryo UI" FontSize="13" SelectionMode="Single"
+                                          MouseDoubleClick="CompareList_MouseDoubleClick">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.View>
+                                        <GridView>
+                                            <GridViewColumn Header="比べたもの" DisplayMemberBinding="{Binding Name}" Width="90"/>
+                                            <GridViewColumn Header="結果" DisplayMemberBinding="{Binding Result}" Width="170"/>
+                                            <GridViewColumn Header="自分" DisplayMemberBinding="{Binding Mine}" Width="120"/>
+                                            <GridViewColumn Header="模範" DisplayMemberBinding="{Binding Model}" Width="120"/>
+                                            <GridViewColumn Header="場所" DisplayMemberBinding="{Binding Where}" Width="230"/>
+                                        </GridView>
+                                    </ListView.View>
+                                </ListView>
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
                 <TabItem x:Name="ArrayTab" Header="🎨 配列">
                     <DockPanel>
                         <TextBlock x:Name="SampleDescription" DockPanel.Dock="Top" Margin="8,6" TextWrapping="Wrap"

@@ -20,6 +20,12 @@ public static partial class Tracer
     /// <summary>true なら、場所ごとに最初のオーバーフローで一時停止する。</summary>
     public static volatile bool StopOnOverflow;
 
+    /// <summary>
+    /// true なら、止まらずに「止まったときと同じだけ」ステップを数える
+    /// （2つの解答の比較で、全速で走らせたときのステップ番号を、探知機をオンにして実行したときとそろえるため）。
+    /// </summary>
+    public static volatile bool CountOverflowSteps;
+
     private static readonly Dictionary<int, long> _overflowCounts = new();
 
     /// <summary>場所（ID）ごとのオーバーフローの回数。</summary>
@@ -32,6 +38,7 @@ public static partial class Tracer
     {
         OnOverflow = null;
         StopOnOverflow = false;
+        CountOverflowSteps = false;
         lock (_overflowCounts) _overflowCounts.Clear();
     }
 
@@ -110,7 +117,12 @@ public static partial class Tracer
         OnOverflow?.Invoke(report);
 
         // 値の文字列化（ユーザーの ToString など）の中では止まらない
-        if (_busy || !StopOnOverflow) return;
+        if (_busy) return;
+        if (!StopOnOverflow)
+        {
+            if (CountOverflowSteps) Interlocked.Increment(ref _steps);
+            return;
+        }
         if (_stop) throw new ExecutionStoppedException();
         long step = Interlocked.Increment(ref _steps);
         _fast = false;

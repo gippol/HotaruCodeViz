@@ -118,6 +118,17 @@ public static partial class Tracer
     /// <summary>これを超えたら StepLimitExceededException で打ち切る。</summary>
     public static long MaxSteps = long.MaxValue;
 
+    /// <summary>
+    /// 2つの解答の比較用：変数ウォッチの値（文字列化済み）をステップごとに受け取る（ID・値・ステップ）。null なら呼ばない。
+    /// </summary>
+    public static volatile Action<int, string[], long>? OnVars;
+
+    /// <summary>
+    /// このステップ以降の最初のステップで 1 回だけ一時停止する（2つの解答の比較で、食い違ったところで止めるため）。
+    /// 「ちょうど」にしないのは、オーバーフローで止まったステップ（Begin を通らない）と重なっても止まり損ねないように。
+    /// </summary>
+    public static long PauseAtStep = long.MaxValue;
+
     /// <summary>巻き戻し用の記録。null なら記録しない。</summary>
     public static volatile ExecutionHistory? History;
 
@@ -199,6 +210,8 @@ public static partial class Tracer
         Counts = null;
         MaxSteps = long.MaxValue;
         History = null;
+        OnVars = null;
+        PauseAtStep = long.MaxValue;
         Calls = null;
         Flow = null;
         _baseDepth = int.MaxValue;
@@ -233,8 +246,10 @@ public static partial class Tracer
         SetFrameVars(id, vars);
         bool notify = Begin(id, out long step);
         var history = History;
-        if (!notify && history is null) return; // 誰も見ないなら文字列化しない
+        var sink = OnVars;
+        if (!notify && history is null && sink is null) return; // 誰も見ないなら文字列化しない
         var texts = FormatAll(vars);
+        sink?.Invoke(id, texts, step);
         // 配列・メモリのコピーは画面に出すステップでだけ取る（早送り中の記録には付けない。メモリを食いすぎないように）
         var shots = notify && CaptureArrays ? SnapshotAll(vars) : null;
         var memory = notify && CaptureMemory ? SnapshotMemory() : null;
@@ -424,6 +439,13 @@ public static partial class Tracer
                 _paused = true;
                 return true;
             }
+        }
+        if (step >= PauseAtStep)
+        {
+            PauseAtStep = long.MaxValue;
+            _fast = false;
+            _paused = true;
+            return true;
         }
         if (_paused) return true;
         if (_fast) return false;
