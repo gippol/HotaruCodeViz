@@ -117,7 +117,7 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
     }
 
     private static bool ShouldTrace(StatementSyntax s) =>
-        s is not (BlockSyntax or LocalFunctionStatementSyntax or EmptyStatementSyntax);
+        s is not (BlockSyntax or LocalFunctionStatementSyntax or EmptyStatementSyntax or LabeledStatementSyntax);
 
     private SyntaxList<StatementSyntax> InstrumentList(SyntaxList<StatementSyntax> statements)
     {
@@ -135,6 +135,18 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
 
     public override SyntaxNode? VisitSwitchSection(SwitchSectionSyntax node) =>
         node.WithStatements(InstrumentList(node.Statements));
+
+    public override SyntaxNode? VisitLabeledStatement(LabeledStatementSyntax node)
+    {
+        // label: goto label; のようなジャンプ先で Hit がスキップされないよう、ラベルの内側に差し込む
+        if (ShouldTrace(node.Statement))
+        {
+            var hit = MakeHit(node.Statement);
+            var inner = (StatementSyntax)Visit(node.Statement)!;
+            return node.WithStatement(Block(hit, inner));
+        }
+        return base.VisitLabeledStatement(node);
+    }
 
     public override SyntaxNode? VisitCompilationUnit(CompilationUnitSyntax node)
     {
@@ -216,9 +228,11 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
     private ExpressionSyntax WrapCondition(ExpressionSyntax original, ExpressionSyntax visited)
     {
         // while (true) を包むと「ループを抜けうる」と判断されてコンパイルエラーになりうる。
-        // x is string s / out var v を包むと変数の確定代入が崩れる。どちらも包まない。
+        // x is string s / out var v を包むと変数の確定代入が崩れる。
+        // operator true / false を持つ非 bool 型も Tracer.Cond(int, bool) に渡せないので包まない。
         if (_model.GetConstantValue(original).HasValue) return visited;
         if (original.DescendantNodesAndSelf().Any(n => n is SingleVariableDesignationSyntax)) return visited;
+        if (_model.GetTypeInfo(original).ConvertedType?.SpecialType != SpecialType.System_Boolean) return visited;
 
         int id = Register(new HitInfo(original, HitKind.Condition, [], [], ""));
         var call = TracerCall("Cond", id, visited);
@@ -456,7 +470,9 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         {
             case IBinaryOperation b when visited is BinaryExpressionSyntax vb
                                          && OverflowName(b.OperatorKind) is { } name
-                                         && !b.IsChecked && !b.IsLifted && b.OperatorMethod is null && IsInt32OrInt64(b.Type):
+                                         && !b.IsChecked && !b.IsLifted && b.OperatorMethod is null
+                                         && IsInt32OrInt64(b.Type)
+                                         && IsInt32OrInt64(b.LeftOperand.Type) && IsInt32OrInt64(b.RightOperand.Type):
             {
                 int id = RegisterOverflow(original);
                 return OverflowInvocation("Ov" + name, id,
@@ -558,14 +574,19 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         if (e.Ancestors().Any(a => a is AttributeSyntax)) return false;
         if (IsInsideNameof(e) || IsLValue(e) || IsInConditionalAccessChain(e)) return false;
 
-        var p = e.Parent;
-        // new { x.Y } や (x.Y, ...) は名前が推論されるので包むと名前が変わってしまう
+        var directParent = e.Parent;
+        var outer = e;
+        while (outer.Parent is PostfixUnaryExpressionSyntax sup && sup.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+            outer = sup;
+        var p = outer.Parent;
+        // new { x.Y } / new { x.Y! } や (x.Y, x?.Y, x.Y!) は名前が推論されるので包むと名前が変わったりエラーになる
         if (p is AnonymousObjectMemberDeclaratorSyntax { NameEquals: null }) return false;
-        if (p is ArgumentSyntax { NameColon: null, Parent: TupleExpressionSyntax } && e is MemberAccessExpressionSyntax) return false;
+        if (p is ArgumentSyntax { NameColon: null, Parent: TupleExpressionSyntax }
+            && e is MemberAccessExpressionSyntax or ConditionalAccessExpressionSyntax) return false;
 
         if (e is AssignmentExpressionSyntax asg)
         {
-            if (p is InitializerExpressionSyntax) return false;                 // new P { X = 1 }
+            if (directParent is InitializerExpressionSyntax) return false;                 // new P { X = 1 }
             if (asg.Left is TupleExpressionSyntax or DeclarationExpressionSyntax) return false; // (a, b) = ...
             if (asg.Right is RefExpressionSyntax) return false;
             if (asg.Left is IdentifierNameSyntax { Identifier.ValueText: "_" }) return false;
@@ -601,6 +622,7 @@ public sealed class Instrumenter : CSharpSyntaxRewriter
         MemberAccessExpressionSyntax m => m.Expression == e,
         ElementAccessExpressionSyntax a => a.Expression == e,
         ConditionalAccessExpressionSyntax c => c.Expression == e,
+        ParenthesizedExpressionSyntax par => IsReceiver(par),
         _ => false,
     };
 

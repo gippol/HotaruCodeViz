@@ -145,6 +145,7 @@ public partial class MainWindow
         _calls = enabled && _callNames.Count > 0 ? new CallLog() : null;
         Tracer.Calls = _calls;
         _callStep = 0;
+        CallInfo.Text = "";
         CallStackText.Text = "";
         CallStackText.Visibility = Visibility.Collapsed;
         CallTree.ShowMessage(!enabled ? "「変数ウォッチ」がオフなので、呼び出しの木は記録しません。"

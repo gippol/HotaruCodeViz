@@ -70,6 +70,8 @@ public partial class MainWindow : Window
     private int _currentLine = -1;
     private bool _running;
     private bool _building;
+    private bool _closing;
+    private bool _watchEnabled;
     private bool _syncingFromSource;
     private bool _syncingZoom;
 
@@ -112,7 +114,7 @@ public partial class MainWindow : Window
             else if (Tracer.FastForward && !Tracer.Paused)
                 StatusText.Text = $"⏩ 早送り中… {Tracer.StepCount:N0} ステップ";
             if (!BatchRunning) DrawHeatmap();
-            if (!BatchRunning && FlowTabVisible) RefreshFlow();
+            if (!BatchRunning && FlowTabVisible && !Tracer.Paused) RefreshFlow();
             UpdateTimeline();
         };
         _uiTimer.Start();
@@ -209,9 +211,12 @@ public partial class MainWindow : Window
             StartRun(RunMode.Animate);
             return;
         }
+        _viewingHistory = false;
+        _queryCancel?.Cancel();
         Tracer.FastForward = false;
         Tracer.Paused = false;
         UpdateButtons();
+        UpdateTimeline();
     }
 
     private void Fast_Click(object sender, RoutedEventArgs e)
@@ -221,9 +226,12 @@ public partial class MainWindow : Window
             StartRun(RunMode.Fast);
             return;
         }
+        _viewingHistory = false;
+        _queryCancel?.Cancel();
         Tracer.FastForward = true;
         Tracer.Paused = false;
         UpdateButtons();
+        UpdateTimeline();
     }
 
     private void Pause_Click(object sender, RoutedEventArgs e)
@@ -246,6 +254,8 @@ public partial class MainWindow : Window
         }
         else
         {
+            _viewingHistory = false;
+            _queryCancel?.Cancel();
             Tracer.Step();
         }
         UpdateButtons();
@@ -262,11 +272,35 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        _closing = true;
+        _measureCancel = true;
+        _testCancel = true;
+        _compareCancel = true;
+        _algoCancel = true;
+        _uiTimer.Stop();
+        _parseTimer.Stop();
         Tracer.OnHit = null;
+        Tracer.OnOverflow = null;
+        Tracer.OnConditionError = null;
         Tracer.RequestStop();
         AbortRecordings();
         DisposeSound();
         CancelJit();
+        Palette.Changed -= OnThemeChanged;
+    }
+
+    /// <summary>バックグラウンドスレッドから安全に UI スレッドを呼ぶ（ウィンドウ終了時は無視）。</summary>
+    private void InvokeOnUi(Action action)
+    {
+        if (_closing || Dispatcher.HasShutdownStarted) return;
+        try
+        {
+            Dispatcher.Invoke(action);
+        }
+        catch (TaskCanceledException)
+        {
+            // ウィンドウを閉じている最中
+        }
     }
 
     private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -316,8 +350,9 @@ public partial class MainWindow : Window
         finally
         {
             _building = false;
-            UpdateButtons();
+            if (!_closing) UpdateButtons();
         }
+        if (_closing) return;
 
         foreach (var note in result.Notes) AppendOutput("ℹ " + note + "\n");
         if (result.Bytes is not { } bytes)
@@ -330,6 +365,8 @@ public partial class MainWindow : Window
         BeginRun(result, bytes, mode, input, watch, overflow);
     }
 
+    private int _runGeneration;
+
     /// <summary>
     /// コンパイルできたコードの実行を始める。result の構文木は今の _tree であること。
     /// </summary>
@@ -337,7 +374,9 @@ public partial class MainWindow : Window
     private void BeginRun(BuildResult result, byte[] bytes, RunMode mode, string input, bool watch, bool overflow,
         long pauseAtStep = long.MaxValue)
     {
+        _runGeneration++;
         _map = result.Map;
+        _watchEnabled = watch;
         ArrayPanel.Clear(watch ? null : "「変数ウォッチ」がオフなので、配列の絵は出ません。");
         _uiErrorReported = false;
         Tracer.Reset();
@@ -425,7 +464,7 @@ public partial class MainWindow : Window
         CompareRunButton.IsEnabled = !busy;
         AlgoRunButton.IsEnabled = !busy;
         UpdateAlgoEditor();
-        TestEditPanel.IsEnabled = !_testing;
+        TestEditPanel.IsEnabled = !_testing && !_building;
         UpdateTestEditor();
         UpdateTimeline();
         SourceBox.IsReadOnly = busy;
@@ -501,7 +540,7 @@ public partial class MainWindow : Window
         {
             ClearValuesUnder(node); // この文を新しく実行するので、前回の式の値を消す
             UpdateWatch(info, ev.Vars);
-            if (info.VarNames.Length > 0) ArrayPanel.Update(info.VarNames, info.VarTypes, ev.Vars, ev.Shots);
+            if (_watchEnabled) ArrayPanel.Update(info.VarNames, info.VarTypes, ev.Vars, info.VarNames.Length == 0 ? [] : ev.Shots);
             UpdateMemory(ev);
         }
         else

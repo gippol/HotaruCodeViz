@@ -14,11 +14,12 @@ namespace HotaruCodeViz;
 /// <param name="Flow">制御フローグラフ（作れなかったら null）</param>
 /// <param name="OverflowIds">オーバーフローを調べている計装ポイントの ID</param>
 /// <param name="ReferenceFiles">#r で参照した DLL（実行時に読み込む）</param>
+/// <param name="BreakConditions">コンパイルに渡した条件付きブレークポイントのスナップショット（行 → 条件式）</param>
 public sealed record BuildResult(
     byte[]? Bytes, Dictionary<int, HitInfo> Map, List<string> Errors, List<string> Notes,
     Dictionary<int, int>? BreakConditionIds = null, Dictionary<int, string>? ConditionErrors = null,
     Dictionary<int, CallTarget>? Methods = null, FlowProgram? Flow = null, HashSet<int>? OverflowIds = null,
-    IReadOnlyList<string>? ReferenceFiles = null);
+    IReadOnlyList<string>? ReferenceFiles = null, IReadOnlyDictionary<int, string>? BreakConditions = null);
 
 /// <summary>Roslyn でメモリ上にコンパイルして実行する。</summary>
 public static class CodeRunner
@@ -153,8 +154,11 @@ public static class CodeRunner
                 {
                     notes.Add($"制御フローグラフを作れませんでした（{ex.GetType().Name}）");
                 }
+                var requestedConditions = breakConditions is not null
+                    ? new Dictionary<int, string>(breakConditions)
+                    : null;
                 return new BuildResult(ms.ToArray(), ins.Map, new(), notes, ins.BreakConditionIds, conditionErrors, ins.Methods, flow,
-                    ins.OverflowIds, userRefs.Files);
+                    ins.OverflowIds, userRefs.Files, requestedConditions);
             }
 
             // エラーの場所から、原因になった Tracer.Expr / Tracer.Hit を探して外す

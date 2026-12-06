@@ -396,7 +396,7 @@
                             <ListView x:Name="TestList" FontFamily="Consolas, Meiryo UI" FontSize="13" SelectionMode="Single"
                                       MouseDoubleClick="TestList_MouseDoubleClick">
                                 <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                                    <Style TargetType="ListViewItem">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
                                     </Style>
                                 </ListView.ItemContainerStyle>
@@ -478,7 +478,7 @@
                                 <ListView x:Name="CompareList" FontFamily="Consolas, Meiryo UI" FontSize="13" SelectionMode="Single"
                                           MouseDoubleClick="CompareList_MouseDoubleClick">
                                     <ListView.ItemContainerStyle>
-                                        <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                                        <Style TargetType="ListViewItem">
                                             <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
                                         </Style>
                                     </ListView.ItemContainerStyle>
@@ -534,7 +534,7 @@
                             <ListView x:Name="AlgoList" FontFamily="Consolas, Meiryo UI" FontSize="13" SelectionMode="Single"
                                       MouseDoubleClick="AlgoList_MouseDoubleClick">
                                 <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
+                                    <Style TargetType="ListViewItem">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
                                     </Style>
                                 </ListView.ItemContainerStyle>
@@ -648,6 +648,16 @@
                                ToolTip="呼び出し履歴（左が外側、右が今実行中）"/>
                     <ListView x:Name="WatchList" FontFamily="Consolas" FontSize="13"
                               MouseDoubleClick="WatchList_MouseDoubleClick">
+                        <ListView.Resources>
+                            <!-- 行ごとに別インスタンスを作る（Style の Setter に TextBlock を直接置くと、別行の ToolTip と論理ツリーが衝突する） -->
+                            <ToolTip x:Key="WatchRowToolTip" x:Shared="False">
+                                <TextBlock>
+                                    <Run Text="{Binding Value, Mode=OneWay}"/>
+                                    <LineBreak/>
+                                    <Run Text="（ダブルクリックで、この変数が最後に変わったところへ戻る）" Foreground="Gray"/>
+                                </TextBlock>
+                            </ToolTip>
+                        </ListView.Resources>
                         <ListView.ContextMenu>
                             <ContextMenu Opened="WatchMenu_Opened">
                                 <MenuItem Header="この変数が最後に変わったところへ戻る" Click="WatchLastChange_Click"/>
@@ -655,15 +665,7 @@
                         </ListView.ContextMenu>
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
-                                <Setter Property="ToolTip">
-                                    <Setter.Value>
-                                        <TextBlock>
-                                            <Run Text="{Binding Value, Mode=OneWay}"/>
-                                            <LineBreak/>
-                                            <Run Text="（ダブルクリックで、この変数が最後に変わったところへ戻る）" Foreground="Gray"/>
-                                        </TextBlock>
-                                    </Setter.Value>
-                                </Setter>
+                                <Setter Property="ToolTip" Value="{StaticResource WatchRowToolTip}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Changed}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource ChangedRow}"/>

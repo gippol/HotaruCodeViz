@@ -39,13 +39,21 @@ public sealed class CallLog
     public List<CallNode> Nodes { get; } = new();
     public long Overflow { get; private set; }
 
-    private readonly List<int> _stack = new();                 // 今実行中の呼び出し（Hidden も入る）
+    private readonly Dictionary<int, List<int>> _stacks = new(); // スレッドごと：今実行中の呼び出し（Hidden も入る）
     private readonly Dictionary<string, int> _repeats = new();
+    private long _lastEnterStep;
+
+    private List<int> CurrentStack()
+    {
+        int tid = Environment.CurrentManagedThreadId;
+        if (!_stacks.TryGetValue(tid, out var stack)) _stacks[tid] = stack = new List<int>();
+        return stack;
+    }
 
     /// <summary>今の呼び出しの深さ（記録しなかった呼び出しも含む）。</summary>
     public int Depth
     {
-        get { lock (Lock) return _stack.Count; }
+        get { lock (Lock) return _stacks.TryGetValue(Environment.CurrentManagedThreadId, out var s) ? s.Count : 0; }
     }
 
     public bool Full
@@ -54,21 +62,30 @@ public sealed class CallLog
     }
 
     /// <param name="countRepeats">同じ引数の呼び出しを数えるか（引数が単純な値のときだけ）</param>
-    public int Push(int methodId, string[]? args, long step, bool countRepeats = true)
+    public int Push(int methodId, string[]? args, long step, bool countRepeats = true) =>
+        Push(methodId, args, () => step, countRepeats);
+
+    /// <summary>ロック内でステップ番号を取得して記録する（マルチスレッドでも EnterStep の昇順を保つ）。</summary>
+    public int Push(int methodId, string[]? args, Func<long> getStep, bool countRepeats = true)
     {
         lock (Lock)
         {
+            var stack = CurrentStack();
             if (Nodes.Count >= MaxNodes)
             {
                 Overflow++;
-                _stack.Add(Hidden);
+                stack.Add(Hidden);
                 return Hidden;
             }
 
-            // 親は、スタックの中でいちばん近い「記録した呼び出し」
+            long step = getStep();
+            if (step < _lastEnterStep) step = _lastEnterStep;
+            _lastEnterStep = step;
+
+            // 親は、同じスレッドのスタックの中でいちばん近い「記録した呼び出し」
             int parent = -1;
-            for (int i = _stack.Count - 1; i >= 0; i--)
-                if (_stack[i] >= 0) { parent = _stack[i]; break; }
+            for (int i = stack.Count - 1; i >= 0; i--)
+                if (stack[i] >= 0) { parent = stack[i]; break; }
 
             int seen = 0;
             if (countRepeats && args is not null)
@@ -81,10 +98,10 @@ public sealed class CallLog
             int index = Nodes.Count;
             Nodes.Add(new CallNode
             {
-                MethodId = methodId, Parent = parent, Depth = _stack.Count, Args = args, EnterStep = step, Repeat = seen + 1,
+                MethodId = methodId, Parent = parent, Depth = stack.Count, Args = args, EnterStep = step, Repeat = seen + 1,
             });
             if (parent >= 0) (Nodes[parent].Children ??= new List<int>()).Add(index);
-            _stack.Add(index);
+            stack.Add(index);
             return index;
         }
     }
@@ -109,12 +126,27 @@ public sealed class CallLog
     {
         lock (Lock)
         {
-            // ふつうはスタックの一番上。食い違っていたら（念のため）そこまで戻す
-            int at = _stack.LastIndexOf(call);
-            if (at < 0) return;
-            for (int i = _stack.Count - 1; i >= at; i--)
+            // ふつうは同じスレッドのスタックの一番上。await で別スレッドから戻る場合は全スタックから探す
+            List<int>? targetStack = null;
+            int at = -1;
+            if (_stacks.TryGetValue(Environment.CurrentManagedThreadId, out var own))
             {
-                int c = _stack[i];
+                at = own.LastIndexOf(call);
+                if (at >= 0) targetStack = own;
+            }
+            if (targetStack is null && call >= 0)
+            {
+                foreach (var s in _stacks.Values)
+                {
+                    int found = s.LastIndexOf(call);
+                    if (found >= 0) { targetStack = s; at = found; break; }
+                }
+            }
+            if (targetStack is null || at < 0) return;
+
+            for (int i = targetStack.Count - 1; i >= at; i--)
+            {
+                int c = targetStack[i];
                 if (c >= 0)
                 {
                     var node = Nodes[c];
@@ -122,7 +154,7 @@ public sealed class CallLog
                     if (node.State == CallState.Running) node.State = CallState.Returned;
                 }
             }
-            _stack.RemoveRange(at, _stack.Count - at);
+            targetStack.RemoveRange(at, targetStack.Count - at);
         }
     }
 

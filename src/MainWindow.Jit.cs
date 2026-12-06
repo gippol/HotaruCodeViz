@@ -335,11 +335,21 @@ public partial class MainWindow
     /// <summary>色を変えた（ダーク・RPG 風）：色を付けた文字で作ってあるので作り直す。</summary>
     private void RedrawJit()
     {
-        if (_jitShown is null) return;
+        if (_jitShown is not { } method) return;
         var keep = _jitMarked is not null && _jitParagraphIndex.TryGetValue(_jitMarked, out var i) ? i : -1;
-        ShowAsm(_jitShown);
-        if (keep >= 0) _jitParagraphs[keep].Background = Palette.CurrentLine;
-        if (keep >= 0) _jitMarked = _jitParagraphs[keep];
+        ShowAsm(method);
+        if (keep < 0 || keep >= _jitParagraphs.Count) return;
+        if (_jitMarked is not null) _jitMarked.Background = null;
+        if (_jitTargetMarked is not null) _jitTargetMarked.Background = null;
+        _jitTargetMarked = null;
+        _jitMarked = _jitParagraphs[keep];
+        _jitMarked.Background = Palette.CurrentLine;
+        var line = method.Lines[keep];
+        if (line.JumpTarget is { } target && method.LabelLines.TryGetValue(target, out var at) && at != keep && at < _jitParagraphs.Count)
+        {
+            _jitTargetMarked = _jitParagraphs[at];
+            _jitTargetMarked.Background = AsmTargetBrush;
+        }
     }
 
     private void CancelJit() => _jitCancel?.Cancel();

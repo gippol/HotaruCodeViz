@@ -30,6 +30,10 @@ public sealed class ScreenRecorder
     private readonly List<(string Path, double Seconds)> _frames = new();
     private readonly Stopwatch _clock = new();
     private readonly DispatcherTimer _timer;
+    private readonly object _procLock = new();
+    private Process? _activeProcess;
+    private volatile bool _aborted;
+    private volatile bool _exporting;
     private string? _wavPath;
     private int _width, _height;
 
@@ -55,21 +59,34 @@ public sealed class ScreenRecorder
 
     public void Start()
     {
-        Directory.CreateDirectory(_tempDir);
-        Directory.CreateDirectory(OutputDirectory);
-
         // H.264 は幅・高さが偶数でないといけないので偶数にそろえる
         _width = (int)(_target.ActualWidth * Scale) & ~1;
         _height = (int)(_target.ActualHeight * Scale) & ~1;
+        if (_width < 2 || _height < 2)
+            throw new InvalidOperationException("ウィンドウが小さすぎて録画できません（元に戻してから録画してください）。");
 
-        if (_sound is not null)
+        try
         {
-            _wavPath = Path.Combine(OutputDirectory, _baseName + ".wav");
-            _sound.StartRecording(_wavPath);
+            Directory.CreateDirectory(_tempDir);
+            Directory.CreateDirectory(OutputDirectory);
+
+            if (_sound is not null)
+            {
+                _wavPath = Path.Combine(OutputDirectory, _baseName + ".wav");
+                _sound.StartRecording(_wavPath);
+            }
+            _clock.Start();
+            Capture();
+            _timer.Start();
         }
-        _clock.Start();
-        Capture();
-        _timer.Start();
+        catch
+        {
+            _timer.Stop();
+            _clock.Stop();
+            _sound?.StopRecording();
+            TryDeleteTempDir();
+            throw;
+        }
     }
 
     private void Capture()
@@ -108,47 +125,68 @@ public sealed class ScreenRecorder
         _clock.Stop();
         _sound?.StopRecording();
 
-        var notes = new List<string>();
-        var frames = _frames.ToList();
-        if (frames.Count == 0)
-            return new RecordingResult(null, null, _wavPath, notes);
-
-        // 各コマの表示時間（次のコマまで）
-        var durations = new double[frames.Count];
-        for (int i = 0; i < frames.Count; i++)
-            durations[i] = (i + 1 < frames.Count ? frames[i + 1].Seconds : end) - frames[i].Seconds;
-
-        string gifPath = Path.Combine(OutputDirectory, _baseName + ".gif");
-        progress?.Report("GIF を書き出し中…");
-        await Task.Run(() => WriteGif(frames.Select(f => f.Path).ToList(), durations, gifPath, progress));
-
-        string? mp4Path = null;
-        if (ffmpegPath is not null)
+        _exporting = true;
+        try
         {
-            progress?.Report("MP4 を書き出し中…（ffmpeg）");
-            mp4Path = Path.Combine(OutputDirectory, _baseName + ".mp4");
-            var error = await Task.Run(() => WriteMp4(ffmpegPath, frames.Select(f => f.Path).ToList(), durations, _wavPath, mp4Path));
-            if (error is not null)
+            var notes = new List<string>();
+            var frames = _frames.ToList();
+            if (frames.Count == 0 || _aborted)
+                return new RecordingResult(null, null, _wavPath, notes);
+
+            // 各コマの表示時間（次のコマまで）
+            var durations = new double[frames.Count];
+            for (int i = 0; i < frames.Count; i++)
+                durations[i] = (i + 1 < frames.Count ? frames[i + 1].Seconds : end) - frames[i].Seconds;
+
+            string gifPath = Path.Combine(OutputDirectory, _baseName + ".gif");
+            progress?.Report("GIF を書き出し中…");
+            await Task.Run(() => WriteGif(frames.Select(f => f.Path).ToList(), durations, gifPath, progress));
+            if (_aborted) return new RecordingResult(null, null, _wavPath, notes);
+
+            string? mp4Path = null;
+            if (ffmpegPath is not null)
             {
-                notes.Add("MP4 の作成に失敗しました: " + error);
-                mp4Path = null;
+                progress?.Report("MP4 を書き出し中…（ffmpeg）");
+                mp4Path = Path.Combine(OutputDirectory, _baseName + ".mp4");
+                var error = await Task.Run(() => WriteMp4(ffmpegPath, frames.Select(f => f.Path).ToList(), durations, _wavPath, mp4Path));
+                if (error is not null)
+                {
+                    notes.Add("MP4 の作成に失敗しました: " + error);
+                    mp4Path = null;
+                }
             }
-        }
-        else
-        {
-            notes.Add("ffmpeg が見つからないので MP4 と音は作りませんでした（GIF は保存済み）");
-        }
+            else
+            {
+                notes.Add("ffmpeg が見つからないので MP4 と音は作りませんでした（GIF は保存済み）");
+            }
 
-        try { Directory.Delete(_tempDir, recursive: true); } catch { /* 一時ファイルの削除失敗は無視 */ }
-        return new RecordingResult(gifPath, mp4Path, _wavPath, notes);
+            return new RecordingResult(gifPath, mp4Path, _wavPath, notes);
+        }
+        finally
+        {
+            _exporting = false;
+            TryDeleteTempDir();
+        }
     }
 
     /// <summary>録画をやめて、何も書き出さない（ウィンドウを閉じるときなど）。</summary>
     public void Abort()
     {
+        _aborted = true;
         _timer.Stop();
+        _clock.Stop();
         _sound?.StopRecording();
-        try { Directory.Delete(_tempDir, recursive: true); } catch { }
+        lock (_procLock)
+        {
+            try { _activeProcess?.Kill(true); } catch { }
+        }
+        // 書き出し中なら StopAsync 側の finally が完了後に削除する（作業中フォルダを消さない）
+        if (!_exporting) TryDeleteTempDir();
+    }
+
+    private void TryDeleteTempDir()
+    {
+        try { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true); } catch { /* 一時ファイルの削除失敗は無視 */ }
     }
 
     private void WriteGif(List<string> paths, double[] durations, string gifPath, IProgress<string>? progress)
@@ -158,7 +196,9 @@ public sealed class ScreenRecorder
         var pixels = new byte[_width * _height * 4];
         for (int i = 0; i < paths.Count; i++)
         {
-            var frame = BitmapDecoder.Create(new Uri(paths[i]), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            if (_aborted) return;
+            using var img = File.OpenRead(paths[i]);
+            var frame = BitmapDecoder.Create(img, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
             frame.CopyPixels(pixels, _width * 4, 0);
             gif.AddFrame(pixels, _width * 4, (int)(durations[i] * 1000));
             if (i % 20 == 0) progress?.Report($"GIF を書き出し中… {i + 1}/{paths.Count}");
@@ -166,7 +206,7 @@ public sealed class ScreenRecorder
     }
 
     /// <summary>ffmpeg の concat 形式で「このコマを何秒」という一覧を作り、WAV と合わせて MP4 にする。</summary>
-    private static string? WriteMp4(string ffmpeg, List<string> paths, double[] durations, string? wav, string mp4Path)
+    private string? WriteMp4(string ffmpeg, List<string> paths, double[] durations, string? wav, string mp4Path)
     {
         var listPath = Path.Combine(Path.GetDirectoryName(paths[0])!, "frames.txt");
         using (var w = new StreamWriter(listPath))
@@ -197,15 +237,49 @@ public sealed class ScreenRecorder
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        using var proc = Process.Start(psi)!;
-        var stderr = proc.StandardError.ReadToEndAsync();
-        proc.StandardOutput.ReadToEnd();
-        if (!proc.WaitForExit(TimeSpan.FromMinutes(5)))
+        Process proc;
+        try
         {
-            proc.Kill(true);
-            return "時間がかかりすぎたので中止しました";
+            proc = Process.Start(psi) ?? throw new InvalidOperationException("ffmpeg を起動できませんでした");
         }
-        return proc.ExitCode == 0 ? null : $"ffmpeg の終了コード {proc.ExitCode}: {stderr.Result.Trim()}";
+        catch (Exception ex)
+        {
+            return "ffmpeg の起動に失敗しました: " + ex.Message;
+        }
+
+        using (proc)
+        {
+            lock (_procLock)
+            {
+                if (_aborted)
+                {
+                    try { proc.Kill(true); } catch { }
+                    return "録画を中止しました";
+                }
+                _activeProcess = proc;
+            }
+            try
+            {
+                var stdout = proc.StandardOutput.ReadToEndAsync();
+                var stderr = proc.StandardError.ReadToEndAsync();
+                if (!proc.WaitForExit(TimeSpan.FromMinutes(5)))
+                {
+                    try { proc.Kill(true); } catch { }
+                    return "時間がかかりすぎたので中止しました";
+                }
+                stdout.GetAwaiter().GetResult();
+                var errText = stderr.GetAwaiter().GetResult().Trim();
+                if (_aborted) return "録画を中止しました";
+                return proc.ExitCode == 0 ? null : $"ffmpeg の終了コード {proc.ExitCode}: {errText}";
+            }
+            finally
+            {
+                lock (_procLock)
+                {
+                    if (_activeProcess == proc) _activeProcess = null;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -222,9 +296,17 @@ public sealed class ScreenRecorder
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
             };
             using var p = Process.Start(psi)!;
-            p.StandardError.ReadToEndAsync();
-            list = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(10_000);
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
+            if (p.WaitForExit(10_000))
+            {
+                list = stdout.GetAwaiter().GetResult();
+                stderr.GetAwaiter().GetResult();
+            }
+            else
+            {
+                try { p.Kill(true); } catch { }
+            }
         }
         catch
         {

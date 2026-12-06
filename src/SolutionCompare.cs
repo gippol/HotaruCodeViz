@@ -43,9 +43,16 @@ public sealed class CompareRecorder(Dictionary<int, HitInfo> map)
         if (!map.TryGetValue(id, out var info)) return;
         lock (_lock)
         {
+            HashSet<string>? seen = null;
             for (int i = 0; i < values.Length && i < info.VarNames.Length; i++)
             {
                 var name = info.VarNames[i];
+                // 同名のローカル変数とフィールドが同じ文に並ぶ場合、手前の（シャドウしている）方だけを記録する
+                if (info.VarNames.Length > 1)
+                {
+                    seen ??= new HashSet<string>();
+                    if (!seen.Add(name)) continue;
+                }
                 if (!_vars.TryGetValue(name, out var list)) _vars[name] = list = new List<ValueChange>();
                 if (list.Count > 0 && list[^1].Value == values[i]) continue;
                 if (list.Count >= MaxChanges || _total >= MaxTotalChanges)
@@ -73,7 +80,10 @@ public sealed class StepWriter(int limit) : TextWriter
 
     public override void Write(char value) => Append(value.ToString());
 
-    public override void Write(char[] buffer, int index, int count) => Append(new string(buffer, index, count));
+    public override void Write(char[] buffer, int index, int count)
+    {
+        if (count > 0) Append(new string(buffer, index, count));
+    }
 
     public override void Write(string? value)
     {
@@ -82,6 +92,7 @@ public sealed class StepWriter(int limit) : TextWriter
 
     private void Append(string value)
     {
+        if (value.Length == 0) return;
         lock (_sb)
         {
             int room = limit - _sb.Length;
@@ -205,13 +216,20 @@ public static class SolutionCompare
     {
         string mineText = mine.ToString(), modelText = model.ToString();
         bool truncated = mine.Truncated || model.Truncated;
-        int line = TestJudge.FirstDifference(modelText, mineText);
+        // 上限で \r\n の途中（\r の直後）で切られた場合の改行差を防ぐ
+        string mineCmp = mine.Truncated ? mineText.TrimEnd('\r') : mineText;
+        string modelCmp = model.Truncated ? modelText.TrimEnd('\r') : modelText;
+        int line = TestJudge.FirstDifference(modelCmp, mineCmp);
         if (line == 0) return new OutputComparison(true, 0, null, null, -1, truncated);
 
-        var a = TestJudge.Lines(mineText);
-        var b = TestJudge.Lines(modelText);
+        var a = TestJudge.Lines(mineCmp);
+        var b = TestJudge.Lines(modelCmp);
         string? mineLine = line - 1 < a.Count ? a[line - 1] : null;
         string? modelLine = line - 1 < b.Count ? b[line - 1] : null;
+
+        // 上限で切った末尾の不完全な行や、切り詰め以降の不足行は食い違いとみなさない
+        if (truncated && IsTruncationDifference(line, a, b, mine.Truncated, model.Truncated, mineCmp, modelCmp))
+            return new OutputComparison(true, 0, null, null, -1, true);
 
         // 自分の出力で、違う文字を書いたステップを探す（自分のほうの行が足りないなら、自分の解答では起きていない）
         long step = -1;
@@ -224,6 +242,23 @@ public static class SolutionCompare
             step = mine.StepAt(offset);
         }
         return new OutputComparison(false, line, mineLine, modelLine, step, truncated);
+    }
+
+    private static bool IsTruncationDifference(int diffLine, List<string> a, List<string> b,
+        bool mineTrunc, bool modelTrunc, string mineText, string modelText)
+    {
+        int idx = diffLine - 1;
+        // 片方が上限で切れた結果、相手のほうが後続行を多く持っている場合
+        if (idx >= a.Count && mineTrunc) return true;
+        if (idx >= b.Count && modelTrunc) return true;
+        if (idx >= a.Count || idx >= b.Count) return false;
+
+        // 切り詰められた側の最終行で、途中までの文字列が一致している場合
+        bool minePartial = mineTrunc && idx == a.Count - 1 && !mineText.EndsWith('\n');
+        bool modelPartial = modelTrunc && idx == b.Count - 1 && !modelText.EndsWith('\n');
+        if (minePartial && b[idx].StartsWith(a[idx], StringComparison.Ordinal)) return true;
+        if (modelPartial && a[idx].StartsWith(b[idx], StringComparison.Ordinal)) return true;
+        return false;
     }
 
     /// <summary>生の出力の中で、index 行目（0 から）が始まる位置。</summary>

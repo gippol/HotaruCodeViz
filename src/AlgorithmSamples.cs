@@ -388,7 +388,7 @@ public static class AlgorithmSamples
                         for (int d = 0; d < 4; d++)
                         {
                             int ny = y + dy[d], nx = x + dx[d];
-                            if (maze[ny][nx] == '#' || dist[ny, nx] != -1) continue;
+                            if (ny < 0 || ny >= h || nx < 0 || nx >= w || maze[ny][nx] == '#' || dist[ny, nx] != -1) continue;
                             dist[ny, nx] = dist[y, x] + 1;
                             queue.Enqueue((ny, nx));
                         }

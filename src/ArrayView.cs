@@ -183,7 +183,7 @@ public sealed class ArrayView : FrameworkElement
 
     // ======================= レイアウト =======================
 
-    private double ContentWidth => Math.Max(200, (double.IsNaN(Width) || ActualWidth == 0 ? 600 : ActualWidth) - Pad * 2);
+    private double ContentWidth => Math.Max(200, (double.IsNaN(ActualWidth) || ActualWidth <= 0 ? 600 : ActualWidth) - Pad * 2);
 
     protected override Size MeasureOverride(Size available)
     {
@@ -430,7 +430,13 @@ public sealed class ArrayView : FrameworkElement
         Brush fill;
         string text;
         Brush textBrush = TextBrush;
-        switch (kind)
+        if (double.IsNaN(v))
+        {
+            fill = Palette.Background;
+            text = "null";
+            textBrush = SubTextBrush;
+        }
+        else switch (kind)
         {
             case CellKind.Bool:
                 fill = v != 0 ? TrueBrush : FalseBrush;
@@ -527,7 +533,10 @@ public sealed class ArrayView : FrameworkElement
     }
 
     private static string Format(double v) =>
-        IsInf(v) ? "∞" : Math.Abs(v - Math.Round(v)) < 1e-9 ? ((long)Math.Round(v)).ToString(CultureInfo.InvariantCulture) : v.ToString("0.##", CultureInfo.InvariantCulture);
+        IsInf(v) ? "∞"
+        : Math.Abs(v) >= 1e15 ? v.ToString("G4", CultureInfo.InvariantCulture)
+        : Math.Abs(v - Math.Round(v)) < 1e-9 ? ((long)Math.Round(v)).ToString(CultureInfo.InvariantCulture)
+        : v.ToString("0.##", CultureInfo.InvariantCulture);
 
     private FormattedText DrawText(DrawingContext dc, string text, double x, double y, double size, Brush brush,
         bool bold = false, double center = 0, double alignRight = 0)

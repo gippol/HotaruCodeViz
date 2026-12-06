@@ -114,10 +114,9 @@ public sealed class MemoryView : FrameworkElement
         Invalidate();
     }
 
-    /// <summary>この時点の記録がない（早送り中に通ったステップ）。絵は前のまま。</summary>
+    /// <summary>この時点の記録がない（早送り中に通ったステップ）。直前の記録があれば残しつつ注意を出す。</summary>
     public void ShowNoRecord()
     {
-        if (_shot is null) return;
         _message = "（この時点のメモリの記録はありません — 早送り中に通ったステップです）";
         Invalidate();
     }
@@ -125,22 +124,24 @@ public sealed class MemoryView : FrameworkElement
     /// <summary>前のステップとの比較を忘れる（巻き戻しで、離れたステップへ飛ぶとき）。</summary>
     public void ForgetPrevious()
     {
+        _shot = null;
+        _frames = [];
+        _statics = [];
+        _message = null;
         _prevSlots = null;
         _prevFields = null;
         _prevObjects = null;
         _ghosts.Clear();
+        _changedSlots.Clear();
+        _changedFields.Clear();
+        _newObjects.Clear();
+        Invalidate();
     }
 
     public void Clear(string? message = null)
     {
-        _shot = null;
-        _frames = [];
-        _statics = [];
-        _message = message;
         ForgetPrevious();
-        _changedSlots.Clear();
-        _changedFields.Clear();
-        _newObjects.Clear();
+        _message = message;
         Invalidate();
     }
 

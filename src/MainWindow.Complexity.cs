@@ -123,7 +123,11 @@ public partial class MainWindow
         var result = new List<long>();
         foreach (var part in text.Split(new[] { ',', ' ', '、', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
         {
-            if (double.TryParse(part.Replace("_", ""), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var d) && d >= 1)
+            var cleaned = part.Replace("_", "");
+            if (long.TryParse(cleaned, NumberStyles.Integer | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var lv) && lv >= 1)
+                result.Add(lv);
+            else if (double.TryParse(cleaned, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var d)
+                     && double.IsFinite(d) && d >= 1 && d < (double)long.MaxValue)
                 result.Add((long)d);
         }
         return result.Distinct().OrderBy(n => n).ToList();
@@ -176,11 +180,19 @@ public partial class MainWindow
             // 測定ではウォッチと式の値は使わない（文と条件だけを数える）
             result = await Task.Run(() => CodeRunner.Build(tree, watch: false, expressions: false));
         }
+        catch (Exception ex)
+        {
+            AppendOutput($"💥 コンパイル処理で例外: {ex}\n");
+            StatusText.Text = "コンパイル処理で例外";
+            EstimateText.Text = "コンパイル処理で例外が出ました（出力欄を見てください）";
+            return;
+        }
         finally
         {
             _building = false;
-            UpdateButtons();
+            if (!_closing) UpdateButtons();
         }
+        if (_closing) return;
         if (result.Bytes is not { } bytes)
         {
             AppendOutput("❌ コンパイルエラー\n" + string.Join("\n", result.Errors) + "\n");
@@ -212,7 +224,7 @@ public partial class MainWindow
                 }
                 catch (Exception ex)
                 {
-                    Dispatcher.Invoke(() => AppendOutput($"❌ N = {n:N0} の入力の生成に失敗: {ex.Message}\n"));
+                    InvokeOnUi(() => AppendOutput($"❌ N = {n:N0} の入力の生成に失敗: {ex.Message}\n"));
                     break;
                 }
 
@@ -230,7 +242,7 @@ public partial class MainWindow
                 };
                 // 打ち切り・停止のあとは、もっと大きい N を測っても意味がない
                 bool stop = outcome.End is BatchEnd.StepLimit or BatchEnd.Stopped;
-                Dispatcher.Invoke(() => AddMeasurement(n, outcome.Steps, outcome.Seconds, note, counts, output.ToString()));
+                InvokeOnUi(() => AddMeasurement(n, outcome.Steps, outcome.Seconds, note, counts, output.ToString()));
                 if (stop) break;
             }
             Dispatcher.BeginInvoke(() =>
@@ -270,10 +282,10 @@ public partial class MainWindow
         AppendOutput($"  N = {n:N0}: {steps:N0} ステップ / {seconds:N2} 秒　出力: {firstLine}{(output.Contains('\n') ? " …" : "")}{(ok ? "" : "　⚠ " + note)}\n");
     }
 
-    /// <summary>log(ステップ数) と log(N) の傾きから、N の何乗で増えるかを推定する。</summary>
-    private bool TryFit(out double slope, out double coef)
+    /// <summary>log(ステップ数) と log(N) の傾きから、N の何乗で増えるかを推定する（logC は自然対数の切片）。</summary>
+    private bool TryFit(out double slope, out double logC)
     {
-        slope = coef = 0;
+        slope = logC = 0;
         var pts = _measurePoints.Where(p => p.N >= 1 && p.Steps > 0).OrderBy(p => p.N).ToList();
         if (pts.Count < 2) return false;
         var xs = pts.Select(p => Math.Log(p.N)).ToArray();
@@ -282,8 +294,8 @@ public partial class MainWindow
         double sxx = xs.Sum(x => (x - mx) * (x - mx));
         if (sxx <= 0) return false;
         slope = xs.Zip(ys, (x, y) => (x - mx) * (y - my)).Sum() / sxx;
-        coef = Math.Exp(my - slope * mx);
-        return true;
+        logC = my - slope * mx;
+        return double.IsFinite(slope) && double.IsFinite(logC);
     }
 
     private static string GuessOrder(double slope) => slope switch
@@ -306,7 +318,7 @@ public partial class MainWindow
             EstimateText.Text = "まだ測定結果がありません";
             return;
         }
-        if (!TryFit(out var slope, out var coef))
+        if (!TryFit(out var slope, out var logC))
         {
             EstimateText.Text = "N を 2 つ以上にすると、増え方を推定します";
             return;
@@ -321,8 +333,12 @@ public partial class MainWindow
         foreach (var target in new long[] { 100_000, 1_000_000 })
         {
             if (target <= maxN) continue;
-            double predicted = coef * Math.Pow(target, slope);
-            sb.Append($"\nN = {target:N0} なら約 {FormatBig(predicted)} ステップ（このアプリの早送りで約 {FormatSeconds(predicted / stepsPerSec)}）");
+            double logPred = logC + slope * Math.Log(target);
+            double predicted = logPred > 700 ? double.PositiveInfinity : Math.Exp(logPred);
+            if (!double.IsFinite(predicted) || predicted > 1e30)
+                sb.Append($"\nN = {target:N0} なら極めて大きいステップ数（現実的な時間では終わりません）");
+            else
+                sb.Append($"\nN = {target:N0} なら約 {FormatBig(predicted)} ステップ（このアプリの早送りで約 {FormatSeconds(predicted / stepsPerSec)}）");
         }
         EstimateText.Text = sb.ToString();
     }
@@ -366,8 +382,10 @@ public partial class MainWindow
         if (x1 <= x0) x1 = x0 + 1;
         if (y1 <= y0) y1 = y0 + 1;
 
-        double X(double n) => left + (Math.Log10(n) - x0) / (x1 - x0) * (w - left - right);
-        double Y(double s) => h - bottom - (Math.Log10(s) - y0) / (y1 - y0) * (h - top - bottom);
+        double XLog(double lx) => left + (lx - x0) / (x1 - x0) * (w - left - right);
+        double YLog(double ly) => h - bottom - (ly - y0) / (y1 - y0) * (h - top - bottom);
+        double X(double n) => XLog(Math.Log10(n));
+        double Y(double s) => YLog(Math.Log10(s));
 
         var grid = Palette.Pick(0xEEEEEE, 0x333333);
         var axis = Palette.Pick(0x9E9E9E, 0x7A7A7A);
@@ -388,17 +406,32 @@ public partial class MainWindow
         AddText("N", w - right - 10, h - 18, axis);
         AddText("ステップ数", left + 4, top - 2, axis);
 
-        // 当てはめた直線
-        if (TryFit(out var slope, out var coef))
+        // 当てはめた直線（対数空間のまま計算し、グラフ枠 [x0, x1] × [y0, y1] に収める）
+        if (TryFit(out var slope, out var logC))
         {
-            double nA = Math.Pow(10, x0), nB = Math.Pow(10, x1);
-            ChartCanvas.Children.Add(new Line
+            double log10C = logC / Math.Log(10);
+            double xa = x0, xb = x1;
+            double ya = log10C + slope * xa, yb = log10C + slope * xb;
+            if (Math.Abs(slope) > 1e-12)
             {
-                X1 = X(nA), Y1 = Y(coef * Math.Pow(nA, slope)),
-                X2 = X(nB), Y2 = Y(coef * Math.Pow(nB, slope)),
-                Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x98, 0x00)), StrokeThickness = 2,
-                StrokeDashArray = new DoubleCollection { 4, 3 },
-            });
+                double xAtY0 = (y0 - log10C) / slope;
+                double xAtY1 = (y1 - log10C) / slope;
+                double loX = Math.Min(xAtY0, xAtY1), hiX = Math.Max(xAtY0, xAtY1);
+                xa = Math.Max(x0, loX);
+                xb = Math.Min(x1, hiX);
+                ya = log10C + slope * xa;
+                yb = log10C + slope * xb;
+            }
+            if (xa <= xb && double.IsFinite(ya) && double.IsFinite(yb) && ya >= y0 - 1e-6 && ya <= y1 + 1e-6)
+            {
+                ChartCanvas.Children.Add(new Line
+                {
+                    X1 = XLog(xa), Y1 = YLog(Math.Clamp(ya, y0, y1)),
+                    X2 = XLog(xb), Y2 = YLog(Math.Clamp(yb, y0, y1)),
+                    Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x98, 0x00)), StrokeThickness = 2,
+                    StrokeDashArray = new DoubleCollection { 4, 3 },
+                });
+            }
         }
 
         // 測定点

@@ -187,8 +187,10 @@ public sealed class GifWriter : IDisposable
             cur = k;
         }
         Emit(cur, codeSize);
-        Emit(clearCode, codeSize);
-        Emit(endCode, minCodeSize + 1);
+        // 最後のコードを受信したデコーダはエントリ追加後にビット幅を 1 上げることがあるので合わせる
+        ++maxCode;
+        if (maxCode >= (1 << codeSize) && codeSize < 12) codeSize++;
+        Emit(endCode, codeSize);
         if (bitCount > 0) output.Add((byte)(bitBuffer & 0xFF));
 
         _stream.WriteByte(minCodeSize);

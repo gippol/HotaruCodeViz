@@ -68,6 +68,7 @@ public sealed class SyntaxGraph
         _scroll.PreviewMouseLeftButtonDown += OnMouseDown;
         _scroll.PreviewMouseMove += OnMouseMove;
         _scroll.PreviewMouseLeftButtonUp += OnMouseUp;
+        _scroll.LostMouseCapture += (_, _) => { _dragStart = null; _scroll.Cursor = null; };
     }
 
     public double Zoom

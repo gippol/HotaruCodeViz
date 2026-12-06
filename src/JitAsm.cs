@@ -434,8 +434,8 @@ public static class JitAsm
     // ================= 人向けの名前 =================
 
     private static readonly Regex LocalFunction = new(@"g__(?<name>[^|]+)\|", RegexOptions.Compiled);
-    private static readonly Regex Lambda = new(@"^<(?<outer>[^>]*)>b__", RegexOptions.Compiled);
-    private static readonly Regex StateMachine = new(@"<(?<name>[^>]+)>d__\d+", RegexOptions.Compiled);
+    private static readonly Regex Lambda = new(@"^<(?<outer><Main>\$|[^>]*)>b__", RegexOptions.Compiled);
+    private static readonly Regex StateMachine = new(@"<(?<name><Main>\$|[^>]+)>d__\d+", RegexOptions.Compiled);
 
     /// <summary>"Program" + "&lt;&lt;Main&gt;$&gt;g__Sum|0_0" → "Sum（ローカル関数）" のような、人が読める名前。</summary>
     public static string DisplayName(string typeName, string methodName)
@@ -443,7 +443,11 @@ public static class JitAsm
         var outer = ShortTypeName(typeName);
 
         if (StateMachine.Match(typeName) is { Success: true } sm)
-            return $"{outer}.{sm.Groups["name"].Value}（yield / async の中身：{methodName}）";
+        {
+            var smName = sm.Groups["name"].Value;
+            var owner = smName == "<Main>$" ? "トップレベル" : $"{outer}.{smName}";
+            return $"{owner}（yield / async の中身：{methodName}）";
+        }
         if (LocalFunction.Match(methodName) is { Success: true } lf)
             return $"{lf.Groups["name"].Value}（ローカル関数）";
         if (Lambda.Match(methodName) is { Success: true } la)
@@ -472,7 +476,8 @@ public static class JitAsm
     /// <summary>元のコードで探すときの名前（null ならトップレベルのコード）。</summary>
     public static string? SourceName(AsmMethod m)
     {
-        if (StateMachine.Match(m.TypeName) is { Success: true } sm) return sm.Groups["name"].Value;
+        if (StateMachine.Match(m.TypeName) is { Success: true } sm)
+            return sm.Groups["name"].Value == "<Main>$" ? null : sm.Groups["name"].Value;
         if (LocalFunction.Match(m.MethodName) is { Success: true } lf) return lf.Groups["name"].Value;
         if (Lambda.Match(m.MethodName) is { Success: true } la) return la.Groups["outer"].Value == "<Main>$" ? null : la.Groups["outer"].Value;
         if (m.MethodName == "<Main>$") return null;

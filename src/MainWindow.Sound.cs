@@ -25,6 +25,7 @@ public partial class MainWindow
                 return;
             }
         }
+        if (!on && _audioOnlyPath is not null) StopAudioRecording();
         Tracer.MeasureDepth = on;
     }
 

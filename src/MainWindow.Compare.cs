@@ -120,8 +120,9 @@ public partial class MainWindow
         finally
         {
             _building = false;
-            UpdateButtons();
+            if (!_closing) UpdateButtons();
         }
+        if (_closing) return;
 
         foreach (var note in mine.Notes) AppendOutput("ℹ 自分の解答: " + note + "\n");
         foreach (var note in model.Notes) AppendOutput("ℹ 模範解答: " + note + "\n");

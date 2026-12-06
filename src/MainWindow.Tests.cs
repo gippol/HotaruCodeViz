@@ -173,7 +173,7 @@ public partial class MainWindow
     private void UpdateTestEditor()
     {
         TestEditor.IsEnabled = TestList.SelectedItem is TestCase;
-        TestInputBox.IsReadOnly = TestExpectedBox.IsReadOnly = _testing;
+        TestInputBox.IsReadOnly = TestExpectedBox.IsReadOnly = _testing || _building;
     }
 
     private void TestToInput_Click(object sender, RoutedEventArgs e) => CopyTestToInput();
@@ -188,7 +188,7 @@ public partial class MainWindow
     /// <summary>選んだケースの入力を標準入力欄へ入れる（そのまま ▶ 実行 や ⏭ ステップ で追える）。</summary>
     private void CopyTestToInput()
     {
-        if (_running || TestList.SelectedItem is not TestCase test) return;
+        if (_running || _building || TestList.SelectedItem is not TestCase test) return;
         InputBox.Text = test.Input.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
         StatusText.Text = $"テスト {test.Number} の入力を標準入力欄に入れました";
     }
@@ -203,11 +203,14 @@ public partial class MainWindow
         }
         int ac = judged.Count(t => t.Verdict.EndsWith("AC"));
         int checkedCount = judged.Count(t => t.Expected.Trim() != "");
-        string head = checkedCount > 0 && ac == checkedCount && judged.Count == _tests.Count
+        int uncheckedRan = judged.Count(t => t.Expected.Trim() == "" && t.Verdict == "▶ 実行済み");
+        int uncheckedFailed = judged.Count(t => t.Expected.Trim() == "" && t.Verdict != "▶ 実行済み");
+        string head = checkedCount > 0 && ac == checkedCount && uncheckedFailed == 0 && judged.Count == _tests.Count
             ? "🎉 全部正解！"
             : "";
         var notes = new List<string>();
-        if (judged.Count > checkedCount) notes.Add($"期待する出力が空の {judged.Count - checkedCount} ケースは判定なし");
+        if (uncheckedRan > 0) notes.Add($"期待する出力が空の {uncheckedRan} ケースは判定なし");
+        if (uncheckedFailed > 0) notes.Add($"期待する出力が空の {uncheckedFailed} ケースでエラー・停止");
         if (judged.Count < _tests.Count) notes.Add($"まだ実行していない {_tests.Count - judged.Count} ケースあり");
         TestSummaryText.Text = $"{head}{ac} / {checkedCount} ケース正解" +
                                (notes.Count > 0 ? "（" + string.Join("、", notes) + "）" : "");
@@ -249,8 +252,9 @@ public partial class MainWindow
         finally
         {
             _building = false;
-            UpdateButtons();
+            if (!_closing) UpdateButtons();
         }
+        if (_closing) return;
         foreach (var note in result.Notes) AppendOutput("ℹ " + note + "\n");
         if (result.Bytes is not { } bytes)
         {
@@ -287,7 +291,7 @@ public partial class MainWindow
                 string actual = output.ToString();
                 bool truncated = output.Truncated;
                 var heat = (long[])total.Clone(); // 画面が読んでいる間に、次のケースで書き換えないように
-                Dispatcher.Invoke(() => FinishTest(test, expected, actual, truncated, outcome, heat));
+                InvokeOnUi(() => FinishTest(test, expected, actual, truncated, outcome, heat));
                 if (outcome.End == BatchEnd.Stopped) break;
             }
             Dispatcher.BeginInvoke(() =>

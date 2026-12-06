@@ -64,7 +64,7 @@ public sealed class FlowView : FrameworkElement
     public FlowGraph? Graph => _graph;
 
     /// <summary>今実行中のブロックの位置（スクロールに使う）。</summary>
-    public Rect? CurrentRect => _layout is { } l && _current >= 0 && _current < l.Nodes.Length ? l.Nodes[_current].Rect : null;
+    public Rect? CurrentRect => _current >= 0 && CurrentLayout() is { } l && _current < l.Nodes.Length ? l.Nodes[_current].Rect : null;
 
     // ======================= データ =======================
 
@@ -259,8 +259,9 @@ public sealed class FlowView : FrameworkElement
         {
             var s = nodes[e.From];
             var t = nodes[e.To];
-            int lo = t.Block.Layer, hi = s.Block.Layer;
-            double minLeft = nodes.Where(n => n.Block.Layer >= lo && n.Block.Layer <= hi).Min(n => n.Rect.Left);
+            int lo = Math.Min(t.Block.Layer, s.Block.Layer), hi = Math.Max(t.Block.Layer, s.Block.Layer);
+            double minLeft = nodes.Where(n => n.Block.Layer >= lo && n.Block.Layer <= hi)
+                .Select(n => n.Rect.Left).DefaultIfEmpty(Math.Min(s.Rect.Left, t.Rect.Left)).Min();
             int k = leftLanes.Count(x => x.From <= hi && x.To >= lo);
             double lane = Math.Min(minLeft, leftLanes.Where(x => x.From <= hi && x.To >= lo).Select(x => x.X).DefaultIfEmpty(minLeft).Min()) - 18 - (k > 0 ? LaneGap : 0);
             leftLanes.Add((lo, hi, lane));
@@ -287,7 +288,8 @@ public sealed class FlowView : FrameworkElement
                 paths.Add((e, [start, end], true));
                 continue;
             }
-            double maxRight = nodes.Where(n => n.Block.Layer >= lo && n.Block.Layer <= hi).Max(n => n.Rect.Right);
+            double maxRight = nodes.Where(n => n.Block.Layer >= lo && n.Block.Layer <= hi)
+                .Select(n => n.Rect.Right).DefaultIfEmpty(Math.Max(s.Rect.Right, t.Rect.Right)).Max();
             double lane = Math.Max(maxRight, rightLanes.Where(x => x.From <= hi && x.To >= lo).Select(x => x.X).DefaultIfEmpty(maxRight).Max()) + 18;
             rightLanes.Add((lo, hi, lane));
             double y0 = start.Y + 12, y1 = end.Y - 12;

@@ -11,8 +11,9 @@ public partial class MainWindow
     private FlowProgram? _flow;          // 表示しているプログラムのグラフ（実行前は今のコードから作った下見）
     private FlowTracker? _flowTracker;   // 実行中・実行後の回数（下見のときは null）
     private bool _flowStale = true;      // コードが変わったので、下見を作り直す
-    private int _flowCurrent = -1;       // 今実行中のブロック（表示しているグラフの中の番号）
-    private int[]? _flowLastPath;
+    private FlowGraph? _flowActiveGraph; // 今実行中のブロックが属するグラフ
+    private int _flowActiveBlock = -1;   // 今実行中のブロック（_flowActiveGraph の中の番号）
+    private int[]? _flowActivePath;
     private bool _syncingFlowCombo;
 
     private bool FlowTabVisible => ViewTabs.SelectedItem == FlowTab;
@@ -66,8 +67,9 @@ public partial class MainWindow
     {
         _flow = flow;
         _flowTracker = tracker;
-        _flowCurrent = -1;
-        _flowLastPath = null;
+        _flowActiveGraph = null;
+        _flowActiveBlock = -1;
+        _flowActivePath = null;
         FlowPanel.ClearCache();
 
         _syncingFlowCombo = true;
@@ -90,18 +92,13 @@ public partial class MainWindow
         SelectFlowGraph(first);
     }
 
-    private void SelectFlowGraph(FlowGraph graph)
+    private void SelectFlowGraph(FlowGraph graph, bool scrollToCurrent = false)
     {
         _syncingFlowCombo = true;
         foreach (ComboBoxItem item in FlowGraphCombo.Items)
             if (item.Tag == graph) FlowGraphCombo.SelectedItem = item;
         _syncingFlowCombo = false;
-        if (FlowPanel.Graph != graph)
-        {
-            _flowCurrent = -1;
-            _flowLastPath = null;
-        }
-        RefreshFlow(graph);
+        RefreshFlow(graph, scrollToCurrent);
     }
 
     private void FlowGraphCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -109,8 +106,6 @@ public partial class MainWindow
         if (_syncingFlowCombo || FlowGraphCombo.SelectedItem is not ComboBoxItem { Tag: FlowGraph graph }) return;
         // 自分で選んだら、実行中の場所を追うのはやめる（見たいグラフが勝手に変わらないように）
         if (_running) FlowFollowCheck.IsChecked = false;
-        _flowCurrent = -1;
-        _flowLastPath = null;
         RefreshFlow(graph);
     }
 
@@ -119,30 +114,24 @@ public partial class MainWindow
     {
         if (_flow is null || !_flow.HitBlocks.TryGetValue(ev.Id, out var at)) return;
         var graph = _flow.Graphs[at.Graph];
+        _flowActiveGraph = graph;
+        _flowActiveBlock = at.Block;
+        // 来た道筋はライブのときだけ（巻き戻しでは、記録に道筋がない）
+        _flowActivePath = live ? _flowTracker?.LastPathInto[graph.Blocks[at.Block].Global] : null;
+
+        if (!FlowTabVisible) return;
         var shown = FlowPanel.Graph ?? graph;
         if (graph != shown && FlowFollowCheck.IsChecked == true) shown = graph;
-
-        if (graph == shown)
-        {
-            _flowCurrent = at.Block;
-            // 来た道筋はライブのときだけ（巻き戻しでは、記録に道筋がない）
-            _flowLastPath = live ? _flowTracker?.LastPathInto[graph.Blocks[at.Block].Global] : null;
-        }
-        else
-        {
-            _flowCurrent = -1;
-            _flowLastPath = null;
-        }
-        if (!FlowTabVisible) return;
-        if (shown != FlowPanel.Graph) SelectFlowGraph(shown);
-        else RefreshFlow(shown);
+        if (shown != FlowPanel.Graph) SelectFlowGraph(shown, scrollToCurrent: true);
+        else RefreshFlow(shown, scrollToCurrent: true);
     }
 
-    private void RefreshFlow(FlowGraph? graph = null)
+    private void RefreshFlow(FlowGraph? graph = null, bool scrollToCurrent = false)
     {
         graph ??= FlowPanel.Graph;
         if (graph is null) return;
-        FlowPanel.Show(graph, _flowTracker, _flowCurrent, _flowLastPath);
+        bool isActive = graph == _flowActiveGraph;
+        FlowPanel.Show(graph, _flowTracker, isActive ? _flowActiveBlock : -1, isActive ? _flowActivePath : null);
 
         int blocks = graph.Blocks.Count(b => b.Kind == FlowBlockKind.Block);
         int unreachable = graph.Blocks.Count(b => !b.Reachable);
@@ -154,7 +143,7 @@ public partial class MainWindow
                         + (_viewingHistory ? "　🕰 過去を表示中（回数は最新までの合計）" : "")
                         + (_flowTracker is null ? "　（実行すると、通ったブロックと辺を数えます）" : "");
 
-        if (FlowPanel.CurrentRect is { } r)
+        if (scrollToCurrent && FlowPanel.CurrentRect is { } r)
         {
             FlowScroll.UpdateLayout();
             if (r.Left < FlowScroll.HorizontalOffset || r.Right > FlowScroll.HorizontalOffset + FlowScroll.ViewportWidth)
@@ -169,6 +158,9 @@ public partial class MainWindow
     {
         if (!FlowTabVisible) return;
         if (_flowStale) BuildPreviewFlow();
-        RefreshFlow();
+        if (FlowFollowCheck.IsChecked == true && _flowActiveGraph is not null && _flowActiveGraph != FlowPanel.Graph)
+            SelectFlowGraph(_flowActiveGraph, scrollToCurrent: true);
+        else
+            RefreshFlow(scrollToCurrent: _flowActiveGraph is not null && _flowActiveGraph == FlowPanel.Graph);
     }
 }

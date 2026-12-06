@@ -151,9 +151,10 @@ public partial class MainWindow
 
     private void UpdateAlgoEditor()
     {
+        bool locked = _algoRunning || _building;
         AlgoEditor.IsEnabled = AlgoList.SelectedItem is AlgoEntry;
-        AlgoNameBox.IsReadOnly = AlgoCodeBox.IsReadOnly = _algoRunning;
-        AlgoEditPanel.IsEnabled = !_algoRunning;
+        AlgoNameBox.IsReadOnly = AlgoCodeBox.IsReadOnly = locked;
+        AlgoEditPanel.IsEnabled = !locked;
     }
 
     private AlgoEntry AddAlgo(string name, string code, string? input = null)
@@ -202,7 +203,7 @@ public partial class MainWindow
 
     private void AlgoRemove_Click(object sender, RoutedEventArgs e)
     {
-        if (_algoRunning || AlgoList.SelectedItem is not AlgoEntry entry) return;
+        if (_algoRunning || _building || AlgoList.SelectedItem is not AlgoEntry entry) return;
         int index = _algos.IndexOf(entry);
         _algos.Remove(entry);
         if (_algos.Count > 0) AlgoList.SelectedIndex = Math.Min(index, _algos.Count - 1);
@@ -306,8 +307,9 @@ public partial class MainWindow
         finally
         {
             _building = false;
-            UpdateButtons();
+            if (!_closing) UpdateButtons();
         }
+        if (_closing) return;
 
         var failed = new List<string>();
         for (int i = 0; i < entries.Count; i++)
@@ -353,7 +355,7 @@ public partial class MainWindow
                 if (outcome.End == BatchEnd.Cancelled) break; // まだ走らせていないものには、結果を付けない
                 var stats = outcome.End == BatchEnd.Stopped ? null : metrics?.Count(counts);
                 var result = new AlgoResult(outcome, stats, output.ToString(), output.Truncated);
-                Dispatcher.Invoke(() => FinishAlgo(entry, result));
+                InvokeOnUi(() => FinishAlgo(entry, result));
                 if (outcome.End == BatchEnd.Stopped) break;
             }
             Dispatcher.BeginInvoke(() =>
