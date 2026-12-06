@@ -107,6 +107,8 @@ public partial class MainWindow : Window
                 StatusText.Text = $"🧪 テスト中… ケース {_testingNumber}　{Tracer.StepCount:N0} ステップ";
             else if (_comparing)
                 StatusText.Text = $"⚖ 比較中… {_comparingWhich}　{Tracer.StepCount:N0} ステップ";
+            else if (_algoRunning)
+                StatusText.Text = $"🏁 アルゴリズム比較中… {_algoWhich}　{Tracer.StepCount:N0} ステップ";
             else if (Tracer.FastForward && !Tracer.Paused)
                 StatusText.Text = $"⏩ 早送り中… {Tracer.StepCount:N0} ステップ";
             if (!BatchRunning) DrawHeatmap();
@@ -124,6 +126,7 @@ public partial class MainWindow : Window
         InitComplexity();
         InitTests();
         InitCompare();
+        InitAlgorithms();
         Tracer.OnHit = OnHit;
         SourceBox.Text = Sample;
         InputBox.Text = SampleInput.Replace("\n", Environment.NewLine);
@@ -253,6 +256,7 @@ public partial class MainWindow : Window
         _measureCancel = true;
         _testCancel = true;
         _compareCancel = true;
+        _algoCancel = true;
         Tracer.RequestStop();
     }
 
@@ -419,6 +423,8 @@ public partial class MainWindow : Window
         MeasureButton.IsEnabled = !busy;
         TestRunButton.IsEnabled = !busy;
         CompareRunButton.IsEnabled = !busy;
+        AlgoRunButton.IsEnabled = !busy;
+        UpdateAlgoEditor();
         TestEditPanel.IsEnabled = !_testing;
         UpdateTestEditor();
         UpdateTimeline();

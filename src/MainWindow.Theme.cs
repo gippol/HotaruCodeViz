@@ -116,6 +116,7 @@ public partial class MainWindow
         CallTree.InvalidateVisual();
         MemoryPanel.InvalidateVisual();
         DrawChart();
+        DrawAlgoChart();
 
         // ソース欄に重ねる表示は、ソース欄の見た目（テンプレート）が入れ替わって並べ直されたあとに描く。
         // すぐに描くと、まだ行が 0 行のソース欄に行の位置を聞くことになる

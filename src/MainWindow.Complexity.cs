@@ -1,7 +1,5 @@
 ﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -219,41 +217,20 @@ public partial class MainWindow
                 }
 
                 var counts = new long[pointCount];
-                Tracer.Reset();
-                // Reset は停止の合図も消すので、ここでもう一度見る（これより後に押された停止は合図が残る）
-                if (_measureCancel) break;
-                Tracer.FastForward = true;
-                Tracer.Counts = counts;
-                Tracer.MaxSteps = MeasureStepLimit;
                 _measuringN = n;
                 var output = new LimitedWriter(300);
-                Console.SetIn(new StringReader(input));
-                Console.SetOut(output);
-
-                string note = "";
-                bool stop = false;
-                var sw = Stopwatch.StartNew();
-                try
+                var outcome = BatchRunner.Run(result, input, output, MeasureStepLimit, () => _measureCancel, () => Tracer.Counts = counts);
+                if (outcome.End == BatchEnd.Cancelled) break; // 測っていない N は表に足さない
+                string note = outcome.End switch
                 {
-                    CodeRunner.Execute(bytes, result.ReferenceFiles);
-                }
-                catch (StepLimitExceededException)
-                {
-                    note = $"{MeasureStepLimit:N0} ステップで打ち切り";
-                    stop = true;
-                }
-                catch (ExecutionStoppedException)
-                {
-                    note = "停止";
-                    stop = true;
-                }
-                catch (Exception ex)
-                {
-                    note = $"例外: {ex.GetType().Name}";
-                }
-                var seconds = sw.Elapsed.TotalSeconds;
-                long steps = Tracer.StepCount;
-                Dispatcher.Invoke(() => AddMeasurement(n, steps, seconds, note, counts, output.ToString()));
+                    BatchEnd.StepLimit => $"{MeasureStepLimit:N0} ステップで打ち切り",
+                    BatchEnd.Stopped => "停止",
+                    BatchEnd.Failed => $"例外: {outcome.Error!.GetType().Name}",
+                    _ => "",
+                };
+                // 打ち切り・停止のあとは、もっと大きい N を測っても意味がない
+                bool stop = outcome.End is BatchEnd.StepLimit or BatchEnd.Stopped;
+                Dispatcher.Invoke(() => AddMeasurement(n, outcome.Steps, outcome.Seconds, note, counts, output.ToString()));
                 if (stop) break;
             }
             Dispatcher.BeginInvoke(() =>
@@ -446,32 +423,5 @@ public partial class MainWindow
         Canvas.SetLeft(tb, x);
         Canvas.SetTop(tb, y);
         ChartCanvas.Children.Add(tb);
-    }
-
-    /// <summary>出力の先頭だけを取っておく Writer（測定中は出力を画面に流さない）。</summary>
-    private sealed class LimitedWriter(int limit) : TextWriter
-    {
-        private readonly StringBuilder _sb = new();
-
-        public override Encoding Encoding => Encoding.UTF8;
-
-        /// <summary>上限を超えて、捨てた文字がある。</summary>
-        public bool Truncated { get; private set; }
-
-        public override void Write(char value)
-        {
-            if (_sb.Length < limit) _sb.Append(value);
-            else Truncated = true;
-        }
-
-        public override void Write(string? value)
-        {
-            if (string.IsNullOrEmpty(value)) return;
-            int room = limit - _sb.Length;
-            if (value.Length > room) Truncated = true;
-            if (room > 0) _sb.Append(value.AsSpan(0, Math.Min(value.Length, room)));
-        }
-
-        public override string ToString() => _sb.ToString();
     }
 }

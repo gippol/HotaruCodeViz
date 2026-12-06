@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -196,38 +195,21 @@ public partial class MainWindow
     private bool RunForCompare(string which, BuildResult build, CompareRecorder rec, string input, bool overflow)
     {
         _comparingWhich = which;
-        Tracer.Reset();
-        // Reset は停止の合図も消すので、ここでもう一度見る
-        if (_compareCancel) return false;
-        Tracer.FastForward = true;
-        Tracer.MaxSteps = CompareStepLimit;
-        // 探知機をオンにして実行すると、あふれたところで 1 歩増えるので、それに合わせる
-        Tracer.CountOverflowSteps = overflow;
-        Tracer.OnVars = rec.OnVars;
-        Console.SetIn(new StringReader(input));
-        Console.SetOut(rec.Output);
-        try
+        var outcome = BatchRunner.Run(build, input, rec.Output, CompareStepLimit, () => _compareCancel, () =>
         {
-            CodeRunner.Execute(build.Bytes!, build.ReferenceFiles);
-        }
-        catch (StepLimitExceededException)
+            // 探知機をオンにして実行すると、あふれたところで 1 歩増えるので、それに合わせる
+            Tracer.CountOverflowSteps = overflow;
+            Tracer.OnVars = rec.OnVars;
+        });
+        Tracer.OnVars = null;
+        rec.Steps = outcome.Steps;
+        rec.Failure = outcome.End switch
         {
-            rec.Failure = $"⏱ {CompareStepLimit:N0} ステップで打ち切り";
-        }
-        catch (ExecutionStoppedException)
-        {
-            return false;
-        }
-        catch (Exception ex)
-        {
-            rec.Failure = $"💥 例外 {ex.GetType().Name}: {ex.Message}";
-        }
-        finally
-        {
-            Tracer.OnVars = null;
-        }
-        rec.Steps = Math.Min(Tracer.StepCount, CompareStepLimit);
-        return true;
+            BatchEnd.StepLimit => $"⏱ {CompareStepLimit:N0} ステップで打ち切り",
+            BatchEnd.Failed => $"💥 例外 {outcome.ErrorText}",
+            _ => null,
+        };
+        return outcome.End is not (BatchEnd.Stopped or BatchEnd.Cancelled);
     }
 
     private void FinishCompare(CompareReport report, CompareRecorder mineRec, CompareRecorder modelRec,
