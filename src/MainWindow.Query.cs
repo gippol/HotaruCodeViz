@@ -115,15 +115,21 @@ public partial class MainWindow
             ClearQuery("中止しました");
             return;
         }
+        catch (Exception ex)
+        {
+            ClearQuery($"⚠ 検索中にエラーが起きました（{ex.GetType().Name}）");
+            return;
+        }
         finally
         {
-            _queryCancel = null;
-            QueryRunButton.Content = "探す";
+            if (ReferenceEquals(_queryCancel, cancel)) _queryCancel = null;
+            if (!_closing) QueryRunButton.Content = "探す";
         }
 
-        if (!ReferenceEquals(history, _history))
+        if (_closing) return;
+        if (!ReferenceEquals(history, _history) || history.Dropped != dropped)
         {
-            ClearQuery("探しているあいだに実行し直したので、結果を捨てました（もう一度探してください）");
+            ClearQuery("探しているあいだに記録が変わったため、結果を捨てました（もう一度探してください）");
             return;
         }
         _queryMatches = result.Matches;
@@ -169,7 +175,7 @@ public partial class MainWindow
 
         // 記録の古い分が捨てられて、もう戻れない当たりは飛ばす
         long shift = history.Dropped - _queryDropped;
-        var usable = _queryMatches.Where(m => m.Index - shift >= 0).ToList();
+        var usable = _queryMatches.Where(m => m.Index - shift >= 0 && m.Index - shift < count).ToList();
         if (usable.Count == 0)
         {
             QueryText.Text = "当たったステップは、もう記録から消えています（もう一度探してください）";

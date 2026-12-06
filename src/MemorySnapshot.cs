@@ -193,9 +193,10 @@ public static class MemorySnapshot
                     summary = $"Count = {dict.Count}";
                     foreach (DictionaryEntry e in dict)
                     {
-                        if (fields.Count >= MaxElements) { hidden++; continue; }
+                        if (fields.Count >= MaxElements) break;
                         fields.Add(new HeapField(ValueFormatter.Format(e.Key), ValueOf(e.Value, child)));
                     }
+                    hidden = Math.Max(0, dict.Count - fields.Count);
                     break;
 
                 case IList list when IsSystem(type):
@@ -212,11 +213,13 @@ public static class MemorySnapshot
                     int n = 0;
                     foreach (var item in seq)
                     {
-                        if (n < MaxElements) fields.Add(new HeapField($"[{n}]", ValueOf(item, child)));
+                        if (n >= MaxElements) break;
+                        fields.Add(new HeapField($"[{n}]", ValueOf(item, child)));
                         n++;
                     }
-                    hidden = Math.Max(0, n - MaxElements);
-                    summary = $"Count = {n}";
+                    int? total = CountOf(o);
+                    hidden = total is { } t ? Math.Max(0, t - fields.Count) : 0;
+                    summary = total is { } t2 ? $"Count = {t2}" : $"Count >= {fields.Count}";
                     break;
 
                 default:
@@ -322,5 +325,12 @@ public static class MemorySnapshot
             ? length.ToString()
             : string.Join(",", Enumerable.Range(0, multi.Rank).Select(multi.GetLength));
         return $"{TypeLabel(element)}[{size}]{suffix}";
+    }
+
+    private static int? CountOf(object o)
+    {
+        if (o is ICollection c) return c.Count;
+        var prop = o.GetType().GetProperty("Count");
+        return prop?.GetValue(o) is int n ? n : null;
     }
 }

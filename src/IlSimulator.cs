@@ -318,7 +318,14 @@ public static class IlSimulator
             else if (name is "box" or "unbox.any" or "castclass" or "isinst")
             {
                 var a = Pop();
-                Push(a with { Text = name switch { "box" => $"(object){a.Text}", "isinst" => $"({a.Text} as {ins.OperandText})", _ => $"({ins.OperandText}){a.Text}" } });
+                var pushedVal = name switch
+                {
+                    "box" => a with { Text = $"(object){a.Text}", Kind = "other" },
+                    "unbox.any" => new StackValue($"({ins.OperandText}){a.Text}", a.Value == "null" ? null : a.Value, KindOf(ins.OperandText)),
+                    "castclass" => new StackValue($"({ins.OperandText}){a.Text}", a.Value == "null" ? "null" : null),
+                    _ => new StackValue($"({a.Text} as {ins.OperandText})", a.Value == "null" ? "null" : null),
+                };
+                Push(pushedVal);
                 explanation = name switch
                 {
                     "box" => $"値（{a.Display}）をヒープの箱に入れて（ボックス化）、その参照を積む。ここでメモリを確保する",
@@ -349,8 +356,13 @@ public static class IlSimulator
                 Push(new StackValue($"&{ins.MemberName}", null));
                 explanation = $"メソッド {ins.OperandText} の場所（関数ポインター）を積む（デリゲートを作るため）";
             }
-            else if (name is "endfinally" or "endfilter")
+            else if (name == "endfinally")
                 explanation = "finally ブロックの終わり";
+            else if (name == "endfilter")
+            {
+                var v = Pop();
+                explanation = $"例外フィルターの判定（{v.Display}）を降ろしてフィルターを終える";
+            }
             else if (name.StartsWith("constrained") || name.StartsWith("volatile") || name.StartsWith("readonly") || name.StartsWith("tail") || name.StartsWith("unaligned"))
                 explanation = $"次の命令への注意書き（{name}）";
             else
@@ -401,19 +413,25 @@ public static class IlSimulator
             return (FormatFloat(r, fk), fk);
         }
 
-        // 整数：幅は 64 ビットのほうに合わせ、符号なしが混ざれば符号なし
+        // 整数：幅は 64 ビットのほうに合わせる。.un の区別がある命令は命令の符号のみで判定する
         string kind = op is "shl" or "shr" ? a.Kind : Combine(a.Kind, b.Kind);
         if (!TryInt(a, out var p) || !TryInt(b, out var q)) return (null, kind);
         int width = Width(kind);
-        bool unsigned = un || IsUnsigned(kind);
-        if (width > 0 && unsigned) { p = ToUnsigned(p, width); q = ToUnsigned(q, width); }
+        bool explicitSignedness = op is "div" or "rem" or "shr" || ovf;
+        bool unsigned = explicitSignedness ? un : (un || IsUnsigned(kind));
+        string outKind = width > 0 ? (unsigned ? UnsignedKind(width) : SignedKind(width)) : kind;
+        if (width > 0)
+        {
+            p = Wrap(p, outKind);
+            q = Wrap(q, outKind);
+        }
 
         if (op is "div" or "rem")
         {
-            if (q.IsZero) return ("💥 0 で割り算（DivideByZeroException）", kind);
+            if (q.IsZero) return ("💥 0 で割り算（DivideByZeroException）", outKind);
             // int.MinValue / -1 は、答えが int に入らないので例外になる（% -1 も同じ）
             if (!unsigned && width > 0 && q == BigInteger.MinusOne && p == -(BigInteger.One << (width - 1)))
-                return ("💥 OverflowException（答えが入らない）", kind);
+                return ("💥 OverflowException（答えが入らない）", outKind);
         }
 
         BigInteger exact = op switch
@@ -427,17 +445,17 @@ public static class IlSimulator
             "or" => p | q,
             "xor" => p ^ q,
             "shl" => p << (int)(q & (width > 0 ? width - 1 : 63)),
-            "shr" => (unsigned && width > 0 ? ToUnsigned(p, width) : p) >> (int)(q & (width > 0 ? width - 1 : 63)),
+            "shr" => p >> (int)(q & (width > 0 ? width - 1 : 63)),
             _ => BigInteger.Zero,
         };
         if (width == 0) return (Format(exact, kind), kind); // 型が分からない：回り込ませない
 
-        var wrapped = Wrap(exact, unsigned ? UnsignedKind(width) : kind);
-        var text = Format(wrapped, unsigned ? UnsignedKind(width) : kind);
+        var wrapped = Wrap(exact, outKind);
+        var text = Format(wrapped, outKind);
         if (op is "add" or "sub" or "mul" && wrapped != exact)
-            text = ovf ? $"💥 OverflowException（{TypeWord(kind, unsigned)} の範囲を超える）"
-                       : text + $"（💥 {TypeWord(kind, unsigned)} の範囲を超えて回り込んだ）";
-        return (text, unsigned ? UnsignedKind(width) : kind);
+            text = ovf ? $"💥 OverflowException（{TypeWord(outKind, unsigned)} の範囲を超える）"
+                       : text + $"（💥 {TypeWord(outKind, unsigned)} の範囲を超えて回り込んだ）";
+        return (text, outKind);
     }
 
     private static string Combine(string a, string b)
@@ -450,6 +468,7 @@ public static class IlSimulator
 
     private static int Width(string kind) => kind switch { "int32" or "uint32" => 32, "int64" or "uint64" => 64, _ => 0 };
     private static bool IsUnsigned(string kind) => kind is "uint32" or "uint64";
+    private static string SignedKind(int width) => width == 64 ? "int64" : "int32";
     private static string UnsignedKind(int width) => width == 64 ? "uint64" : "uint32";
     private static string TypeWord(string kind, bool unsigned) => (Width(kind), unsigned) switch
     {
@@ -491,9 +510,9 @@ public static class IlSimulator
 
         if (bits == 0) // 小数へ
         {
-            if (TryInt(a, out var n))
+            if (a.Kind is not ("float" or "float32") && TryInt(a, out var n))
             {
-                if (un && Width(a.Kind) > 0) n = ToUnsigned(n, Width(a.Kind));
+                if (Width(a.Kind) is > 0 and var w) n = Wrap(n, un ? UnsignedKind(w) : SignedKind(w));
                 return FormatFloat((double)n, target == "float" ? "float32" : "float");
             }
             return TryDouble(a, out var d) ? FormatFloat(d, target == "float" ? "float32" : "float") : a.Value;
@@ -501,9 +520,11 @@ public static class IlSimulator
 
         BigInteger x;
         bool fromFloat = false;
-        if (TryInt(a, out var i))
+        if (a.Kind is not ("float" or "float32") && TryInt(a, out var i))
         {
-            x = un && Width(a.Kind) > 0 ? ToUnsigned(i, Width(a.Kind)) : i;
+            // CIL の conv.u8 / conv.u はゼロ拡張、conv.i8 や conv.ovf.*（.un なし）は符号拡張
+            bool sourceUnsigned = un || (!ovf && !signed);
+            x = Width(a.Kind) is > 0 and var w ? Wrap(i, sourceUnsigned ? UnsignedKind(w) : SignedKind(w)) : i;
         }
         else if (TryDouble(a, out var d))
         {
@@ -531,14 +552,24 @@ public static class IlSimulator
     private static string? Compare(string symbol, StackValue a, StackValue b, bool un)
     {
         bool? r = null;
-        if (TryInt(a, out var x) && TryInt(b, out var y))
+        if (a.Kind is not ("float" or "float32") && b.Kind is not ("float" or "float32") && TryInt(a, out var x) && TryInt(b, out var y))
         {
             int width = Math.Max(Width(a.Kind), Width(b.Kind));
-            if ((un || IsUnsigned(a.Kind) || IsUnsigned(b.Kind)) && width > 0) { x = ToUnsigned(x, width); y = ToUnsigned(y, width); }
+            if (width > 0)
+            {
+                string cmpKind = un ? UnsignedKind(width) : SignedKind(width);
+                x = Wrap(x, cmpKind);
+                y = Wrap(y, cmpKind);
+            }
             r = symbol switch { "==" => x == y, "!=" => x != y, ">" => x > y, "<" => x < y, ">=" => x >= y, "<=" => x <= y, _ => null };
         }
         else if (TryDouble(a, out var dx) && TryDouble(b, out var dy))
-            r = symbol switch { "==" => dx == dy, "!=" => dx != dy, ">" => dx > dy, "<" => dx < dy, ">=" => dx >= dy, "<=" => dx <= dy, _ => null };
+        {
+            // 浮動小数点の .un（unordered）は NaN を含む比較で true になる
+            r = double.IsNaN(dx) || double.IsNaN(dy)
+                ? un
+                : symbol switch { "==" => dx == dy, "!=" => dx != dy, ">" => dx > dy, "<" => dx < dy, ">=" => dx >= dy, "<=" => dx <= dy, _ => null };
+        }
         else if (symbol is "==" or "!=" && a.Value is { } av && b.Value is { } bv && (av == "null" || bv == "null"))
             r = symbol == "==" ? av == bv : av != bv;
         return r is null ? null : r.Value ? "1" : "0";

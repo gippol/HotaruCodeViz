@@ -53,7 +53,7 @@ public partial class MainWindow
         SampleDescription.Visibility = Visibility.Visible;
         ArrayPanel.Clear();
         MemoryPanel.Clear();
-        ViewTabs.SelectedItem = sample.Category == "再帰" ? CallTab : ArrayTab;
+        ViewTabs.SelectedItem = sample.Category == "再帰" && EasyCheck.IsChecked != true ? CallTab : ArrayTab;
         OutputBox.Clear();
         AppendOutput($"📚 {sample.Name} を読み込みました。▶ 実行すると「🎨 配列」タブで動きが見られます。\n");
 

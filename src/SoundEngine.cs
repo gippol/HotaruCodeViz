@@ -36,7 +36,12 @@ public sealed class SoundEngine : ISampleProvider, IDisposable
     /// <summary>録音を始める。スピーカーに流したのと同じ音を WAV に書く（無音のところも書く）。</summary>
     public void StartRecording(string path)
     {
-        lock (_lock) _recorder = new WaveFileWriter(path, WaveFormat);
+        lock (_lock)
+        {
+            _recorder?.Dispose();
+            _recorder = null;
+            _recorder = new WaveFileWriter(path, WaveFormat);
+        }
     }
 
     public void StopRecording()
@@ -52,9 +57,18 @@ public sealed class SoundEngine : ISampleProvider, IDisposable
     public SoundEngine(bool startOutput = true)
     {
         if (!startOutput) return;
-        _output = new WaveOutEvent { DesiredLatency = 80, NumberOfBuffers = 3 };
-        _output.Init(this);
-        _output.Play();
+        var output = new WaveOutEvent { DesiredLatency = 80, NumberOfBuffers = 3 };
+        try
+        {
+            output.Init(this);
+            output.Play();
+            _output = output;
+        }
+        catch
+        {
+            output.Dispose();
+            throw;
+        }
     }
 
     /// <param name="glide">1秒あたりに何オクターブ音程を動かすか（マイナスで下がる）</param>
@@ -98,13 +112,23 @@ public sealed class SoundEngine : ISampleProvider, IDisposable
                                  * Math.Min(1, (voice.Length - voice.Age) / release);
                     double freq = voice.Glide == 0 ? voice.Freq : voice.Freq * Math.Pow(2, voice.Glide * t);
                     voice.Phase += freq / SampleRate;
-                    voice.Phase -= Math.Floor(voice.Phase);
                     sum += voice.Gain * env * Shape(voice.Wave, voice.Phase);
                     voice.Age++;
                 }
                 buffer[offset + n] = (float)Math.Tanh(sum * volume * 1.5); // まとめて鳴っても割れないように柔らかく丸める
             }
-            _recorder?.WriteSamples(buffer, offset, count);
+            if (_recorder is { } rec)
+            {
+                try
+                {
+                    rec.WriteSamples(buffer, offset, count);
+                }
+                catch
+                {
+                    try { rec.Dispose(); } catch { }
+                    _recorder = null;
+                }
+            }
         }
         return count; // 鳴らす音がなくても無音を流し続ける
     }
@@ -112,7 +136,7 @@ public sealed class SoundEngine : ISampleProvider, IDisposable
     private static double Shape(Waveform wave, double phase) => wave switch
     {
         Waveform.Sine => Math.Sin(2 * Math.PI * phase),
-        Waveform.Triangle => 4 * Math.Abs(phase - 0.5) - 1,
+        Waveform.Triangle => 4 * Math.Abs(phase - Math.Floor(phase) - 0.5) - 1,
         Waveform.Square => Math.Tanh(4 * Math.Sin(2 * Math.PI * phase)) * 0.6,
         Waveform.Bell => Math.Sin(2 * Math.PI * phase) * 0.7 + Math.Sin(2 * Math.PI * phase * 2.76) * 0.3, // 倍音をずらして鐘っぽく
         _ => 0,
@@ -137,7 +161,7 @@ public static class SoundMapper
     {
         int octave = (int)Math.Floor(degree / 5.0);
         int step = degree - octave * 5;
-        int midi = 60 + octave * 12 + Pentatonic[step];
+        int midi = Math.Clamp(60 + octave * 12 + Pentatonic[step], 36, 108);
         return 440.0 * Math.Pow(2, (midi - 69) / 12.0);
     }
 

@@ -12,7 +12,7 @@ public static partial class AtCoderSamples
     public sealed record Sample(int Number, string Input, string Output);
 
     /// <summary>「入力例 1」「Sample Output 2」などの見出し。kind: 入力 / 出力 / Input / Output</summary>
-    [GeneratedRegex(@"^\s*(?:(?<kind>入力|出力)例|Sample\s+(?<kind>Input|Output))\s*(?<n>\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?:(?<kind>入力|出力)例|Sample\s+(?<kind>Input|Output))\s*(?<n>\d+)(?:\s*Copy)?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex HeadingRegex();
 
     /// <summary>HTML の見出し（h1〜h6）と &lt;pre&gt; を、出てくる順に拾う。</summary>
@@ -86,7 +86,7 @@ public static partial class AtCoderSamples
 
     private static void Add(Match heading, string body, Dictionary<int, string> inputs, Dictionary<int, string> outputs)
     {
-        int n = int.Parse(heading.Groups["n"].Value);
+        if (!int.TryParse(heading.Groups["n"].Value, out int n)) return;
         bool isInput = heading.Groups["kind"].Value is "入力" || heading.Groups["kind"].Value.Equals("Input", StringComparison.OrdinalIgnoreCase);
         (isInput ? inputs : outputs).TryAdd(n, Normalize(body));
     }

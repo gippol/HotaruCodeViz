@@ -48,6 +48,7 @@ public partial class MainWindow
     /// <summary>ブレークポイントの行を、計装ポイント ID ごとのフラグに変換して Tracer に渡す。</summary>
     private void UpdateTracerBreakpoints()
     {
+        if (BatchRunning) return; // まとめ実行中は Tracer にブレークポイントを入れない（一時停止しても再開できない）
         if (_map.Count == 0 || _breakpoints.Count == 0)
         {
             Tracer.Breakpoints = null;

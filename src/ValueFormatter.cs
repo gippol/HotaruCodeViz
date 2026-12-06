@@ -29,7 +29,7 @@ public static class ValueFormatter
         {
             case null: return "null";
             case string s: return Quote(s);
-            case char c: return $"'{Escape(c.ToString())}'";
+            case char c: return c == '\'' ? "'\\''" : $"'{Escape(c.ToString())}'";
             case bool b: return b ? "true" : "false";
             case double d: return d.ToString("R", CultureInfo.InvariantCulture);
             case float f: return f.ToString("R", CultureInfo.InvariantCulture);
@@ -43,6 +43,7 @@ public static class ValueFormatter
         var type = v.GetType();
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
         {
+            if (depth >= 3) return "…";
             var key = type.GetProperty("Key")!.GetValue(v);
             var val = type.GetProperty("Value")!.GetValue(v);
             return $"{FormatCore(key, depth + 1)}: {FormatCore(val, depth + 1)}";
@@ -50,15 +51,21 @@ public static class ValueFormatter
 
         if (v is Array { Rank: 2 } grid)
         {
+            if (depth >= 3) return "[…]";
+            int lo0 = grid.GetLowerBound(0), lo1 = grid.GetLowerBound(1);
+            int totalRows = grid.GetLength(0), totalCols = grid.GetLength(1);
+            int shownRows = Math.Min(totalRows, MaxItems), shownCols = Math.Min(totalCols, MaxItems);
             var rows = new List<string>();
-            for (int i = 0; i < Math.Min(grid.GetLength(0), MaxItems); i++)
+            for (int i = 0; i < shownRows; i++)
             {
                 var cols = new List<string>();
-                for (int j = 0; j < Math.Min(grid.GetLength(1), MaxItems); j++)
-                    cols.Add(FormatCore(grid.GetValue(i, j), depth + 2));
-                rows.Add("[" + string.Join(", ", cols) + "]");
+                for (int j = 0; j < shownCols; j++)
+                    cols.Add(FormatCore(grid.GetValue(lo0 + i, lo1 + j), depth + 2));
+                var rowBody = string.Join(", ", cols) + (totalCols > shownCols ? $", …(全{totalCols}個)" : "");
+                rows.Add("[" + rowBody + "]");
             }
-            return "[" + string.Join(", ", rows) + "]";
+            var gridBody = string.Join(", ", rows) + (totalRows > shownRows ? $", …(全{totalRows}個)" : "");
+            return "[" + gridBody + "]";
         }
 
         // 実体のあるコレクションだけ中身を表示（遅延評価の LINQ を勝手に回さない）
@@ -95,7 +102,11 @@ public static class ValueFormatter
             (i.GetGenericTypeDefinition() == typeof(ICollection<>) ||
              i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>)));
 
-    private static string ShortTypeName(Type t) => t.IsGenericType ? t.Name[..t.Name.IndexOf('`')] + "<…>" : t.Name;
+    private static string ShortTypeName(Type t)
+    {
+        int tick = t.Name.IndexOf('`');
+        return tick >= 0 ? t.Name[..tick] + "<…>" : t.Name;
+    }
 
     private static string Quote(string s) => "\"" + Escape(s) + "\"";
 

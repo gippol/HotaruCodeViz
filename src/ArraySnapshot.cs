@@ -43,7 +43,11 @@ public static class ArraySnapshot
     // 中身が変わっていなければ前のコピーを使い回す（巻き戻しの記録が増えないように）
     private static readonly ConditionalWeakTable<object, ArrayShot> Last = new();
 
-    public static ArrayShot?[]? TakeAll(object?[] values)
+    /// <summary>
+    /// 変数ウォッチの配列から絵にできるもののコピーを取る。
+    /// 絵にできる配列が 1 つもないときは null ではなく空配列を返す（null は「早送り等でコピーを取らなかったステップ」専用）。
+    /// </summary>
+    public static ArrayShot?[] TakeAll(object?[] values)
     {
         ArrayShot?[]? shots = null;
         for (int i = 0; i < values.Length; i++)
@@ -55,7 +59,7 @@ public static class ArraySnapshot
             shots ??= new ArrayShot?[values.Length];
             shots[i] = shot;
         }
-        return shots;
+        return shots ?? [];
     }
 
     public static ArrayShot? Take(object? value)
@@ -78,7 +82,9 @@ public static class ArraySnapshot
 
     private static Type? ElementTypeOf(Type t)
     {
-        if (t.IsArray) return t.GetElementType();
+        if (t.IsArray) return t.GetArrayRank() == 1 ? t.GetElementType() : null;
+        if (t.IsInterface && t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IList<>))
+            return t.GetGenericArguments()[0];
         foreach (var it in t.GetInterfaces())
             if (it.IsGenericType && it.GetGenericTypeDefinition() == typeof(IList<>))
                 return it.GetGenericArguments()[0];
@@ -162,8 +168,8 @@ public static class ArraySnapshot
 
         int r = Math.Min(rows.Count, MaxRows);
         int totalCols = 0;
-        for (int i = 0; i < rows.Count; i++)
-            totalCols = Math.Max(totalCols, rows[i] switch { string s => s.Length, IList l => l.Count, _ => 0 });
+        for (int i = 0; i < r; i++)
+            totalCols = Math.Max(totalCols, rows[i] switch { string s => s.Length, IList l when l is not Array { Rank: > 1 } => l.Count, _ => 0 });
         int c = Math.Min(totalCols, MaxCols);
         if (c == 0) return null;
 
@@ -176,7 +182,7 @@ public static class ArraySnapshot
                 case string s:
                     for (int j = 0; j < Math.Min(s.Length, c); j++) values[i * c + j] = s[j];
                     break;
-                case IList l:
+                case IList l when l is not Array { Rank: > 1 }:
                     for (int j = 0; j < Math.Min(l.Count, c); j++) values[i * c + j] = ToValue(l[j]);
                     break;
             }

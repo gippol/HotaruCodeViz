@@ -15,9 +15,11 @@ public partial class MainWindow
         _overflowDetails.Clear();
         if (!enabled) return;
 
+        int gen = _runGeneration;
         Tracer.StopOnOverflow = true;
         Tracer.OnOverflow = report => Dispatcher.BeginInvoke(() =>
         {
+            if (_closing || gen != _runGeneration) return;
             _overflowDetails[report.Id] = report.Detail;
             if (!_map.TryGetValue(report.Id, out var info)) return;
             FlushOutput(); // それまでの Console 出力のあとに出す

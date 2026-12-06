@@ -109,7 +109,8 @@ public static partial class Tracer
     /// <summary>ブレークポイントの回数とヒットカウント（null なら数えずに毎回止まる）。</summary>
     public static volatile HitCounter? HitCounts;
 
-    private static int _conditionMetId = -1;
+    // スレッドごとに管理（+1 して保存し、既定値 0 を「未設定 (-1)」とみなす）
+    [ThreadStatic] private static int _conditionMetIdPlusOne;
     private static readonly HashSet<int> _reportedConditionErrors = new();
 
     /// <summary>計装ポイント ID ごとの実行回数（ヒートマップ用）。null なら数えない。</summary>
@@ -163,8 +164,12 @@ public static partial class Tracer
         public object?[]? Vars;
     }
 
+    private static readonly object _framesLock = new();
     private static List<Frame> _frames = NewFrames();
-    private static int _frameThread = -1; // フレームを記録するスレッド（ユーザーがスレッドを作っても、最初のスレッドだけを追う）
+    private static readonly AsyncLocal<long> _frameFlow = new();
+    private static long _frameRunSeq;
+    private static long _currentFrameRun;
+    private static int _frameOwnerClaimed; // 0 = 未取得, 1 = 取得済み（最初の実行フローと await 継続を追う）
 
     // いちばん下は、トップレベルのステートメントなど Enter のないコードのためのフレーム
     private static List<Frame> NewFrames() => [new Frame()];
@@ -205,7 +210,7 @@ public static partial class Tracer
         Breakpoints = null;
         ConditionalBreakpoints = null;
         HitCounts = null;
-        _conditionMetId = -1;
+        _conditionMetIdPlusOne = 0;
         lock (_reportedConditionErrors) _reportedConditionErrors.Clear();
         Counts = null;
         MaxSteps = long.MaxValue;
@@ -216,8 +221,9 @@ public static partial class Tracer
         Flow = null;
         _baseDepth = int.MaxValue;
         CaptureMemory = false;
-        _frames = NewFrames();
-        _frameThread = -1;
+        lock (_framesLock) _frames = NewFrames();
+        Interlocked.Exchange(ref _currentFrameRun, Interlocked.Increment(ref _frameRunSeq));
+        Interlocked.Exchange(ref _frameOwnerClaimed, 0);
         MemorySnapshot.Reset();
         ResetOverflow();
     }
@@ -259,19 +265,25 @@ public static partial class Tracer
 
     private static bool OwnsFrames()
     {
-        int me = Environment.CurrentManagedThreadId;
-        if (_frameThread == me) return true;
-        if (_frameThread != -1) return false;
-        _frameThread = me;
-        return true;
+        long run = Volatile.Read(ref _currentFrameRun);
+        if (_frameFlow.Value == run && run != 0) return true;
+        if (Interlocked.CompareExchange(ref _frameOwnerClaimed, 1, 0) == 0)
+        {
+            _frameFlow.Value = run;
+            return true;
+        }
+        return false;
     }
 
     private static void SetFrameVars(int id, object?[] vars)
     {
         if (!CaptureMemory || !OwnsFrames()) return;
-        var top = _frames[^1];
-        top.HitId = id;
-        top.Vars = vars;
+        lock (_framesLock)
+        {
+            var top = _frames[^1];
+            top.HitId = id;
+            top.Vars = vars;
+        }
     }
 
     private static MemoryShot? SnapshotMemory()
@@ -280,9 +292,13 @@ public static partial class Tracer
         _busy = true;
         try
         {
-            var frames = new List<(int, int, object?[]?)>(_frames.Count);
-            foreach (var f in _frames)
-                if (f.Vars is not null || f.MethodId >= 0) frames.Add((f.MethodId, f.HitId, f.Vars));
+            List<(int, int, object?[]?)> frames;
+            lock (_framesLock)
+            {
+                frames = new List<(int, int, object?[]?)>(_frames.Count);
+                foreach (var f in _frames)
+                    if (f.Vars is not null || f.MethodId >= 0) frames.Add((f.MethodId, f.HitId, f.Vars));
+            }
             return MemorySnapshot.Take(frames);
         }
         catch
@@ -324,9 +340,12 @@ public static partial class Tracer
         var texts = args is null || calls.Full ? null : FormatAll(args);
         // 「同じ引数で何回目か」は、引数が数・文字列などの単純な値のときだけ数える（オブジェクトは表示が同じでも別物のことがある）
         bool simple = args is null || args.All(a => a is null or string or decimal or Enum || a.GetType().IsPrimitive);
-        int call = calls.Push(methodId, texts, Interlocked.Read(ref _steps), simple);
+        int call = calls.Push(methodId, texts, () => Interlocked.Read(ref _steps), simple);
         Flow?.Push();
-        if (CaptureMemory && OwnsFrames()) _frames.Add(new Frame { MethodId = methodId, Call = call, Vars = args ?? [] });
+        if (CaptureMemory && OwnsFrames())
+        {
+            lock (_framesLock) _frames.Add(new Frame { MethodId = methodId, Call = call, Vars = args ?? [] });
+        }
         return call;
     }
 
@@ -352,12 +371,15 @@ public static partial class Tracer
         Flow?.Pop();
         if (CaptureMemory && OwnsFrames())
         {
-            // ふつうはいちばん上。記録しなかった呼び出し（Hidden）は同じ番号が並ぶが、上から探せば正しく降ろせる
-            for (int i = _frames.Count - 1; i >= 1; i--)
+            lock (_framesLock)
             {
-                if (_frames[i].Call != call) continue;
-                _frames.RemoveRange(i, _frames.Count - i);
-                break;
+                // ふつうはいちばん上。記録しなかった呼び出し（Hidden）は同じ番号が並ぶが、上から探せば正しく降ろせる
+                for (int i = _frames.Count - 1; i >= 1; i--)
+                {
+                    if (_frames[i].Call != call) continue;
+                    _frames.RemoveRange(i, _frames.Count - i);
+                    break;
+                }
             }
         }
     }
@@ -398,7 +420,7 @@ public static partial class Tracer
         {
             _busy = false;
         }
-        if (met) _conditionMetId = id;
+        if (met) _conditionMetIdPlusOne = id + 1;
     }
 
     public static T Expr<T>(int id, T value)
@@ -423,10 +445,10 @@ public static partial class Tracer
         if (step > MaxSteps) throw new StepLimitExceededException();
 
         var counts = Counts;
-        if (counts is not null && (uint)id < (uint)counts.Length) counts[id]++;
+        if (counts is not null && (uint)id < (uint)counts.Length) Interlocked.Increment(ref counts[id]);
 
-        int conditionMet = _conditionMetId;
-        _conditionMetId = -1;
+        int conditionMet = _conditionMetIdPlusOne - 1;
+        _conditionMetIdPlusOne = 0;
 
         var bp = Breakpoints;
         if (bp is not null && (uint)id < (uint)bp.Length && bp[id])

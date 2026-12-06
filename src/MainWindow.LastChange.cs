@@ -86,9 +86,14 @@ public partial class MainWindow
             if (!_map.TryGetValue(ev.Id, out var pInfo) || pInfo.Kind != HitKind.Statement) continue;
             if (!SameVariableScope(pInfo, ev)) continue;
 
+            if (ev.Vars is null) continue; // ウォッチ記録がないステップは宣言位置と誤認しない
             int j = Array.IndexOf(pInfo.VarNames, name);
-            if (j >= 0 && pInfo.VarTypes[j] != type) j = -1; // 同じ名前の別の変数（別のクラスのフィールドなど）
-            if (j < 0 || ev.Vars is null || j >= ev.Vars.Length)
+            if (j >= 0)
+            {
+                var pKind = pInfo.VarKinds is { } pKinds && j < pKinds.Length ? pKinds[j] : VarKind.Local;
+                if (pKind != kind || pInfo.VarTypes[j] != type) j = -1; // 別種別・別型の同名変数（フィールドと別メソッドの同名ローカルなど）
+            }
+            if (j < 0 || j >= ev.Vars.Length)
             {
                 if (isField) continue; // フィールドはこの文で見えていないだけ
                 changedAt = p;         // ローカル変数がまだ確定していない ＝ ここで宣言・初期化された

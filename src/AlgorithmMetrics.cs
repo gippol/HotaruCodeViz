@@ -51,7 +51,7 @@ public sealed class AlgorithmMetrics
                 case InvocationExpressionSyntax inv when IsCompareCall(inv):
                     m.Add(AlgoMetric.Comparisons, inv, points);
                     break;
-                case InvocationExpressionSyntax inv when IsSwapCall(inv):
+                case InvocationExpressionSyntax inv when IsSwapCall(inv) && !InsideSwapMethod(inv):
                     m.Add(AlgoMetric.Swaps, inv, points);
                     break;
                 case ElementAccessExpressionSyntax e:
@@ -59,7 +59,7 @@ public sealed class AlgorithmMetrics
                     if (read) m.Add(AlgoMetric.Reads, e, points);
                     if (write) m.Add(AlgoMetric.Writes, e, points);
                     break;
-                case AssignmentExpressionSyntax a when IsTupleSwap(a):
+                case AssignmentExpressionSyntax a when IsTupleSwap(a) && !InsideSwapMethod(a):
                     m.Add(AlgoMetric.Swaps, a, points);
                     break;
             }
@@ -97,14 +97,17 @@ public sealed class AlgorithmMetrics
         {
             if (points.TryGetValue(n, out int id))
             {
-                // for の文のポイントはループの前に 1 回だけ通る。条件や i++ の中のものはそれより多く評価される
-                if (n is ForStatementSyntax f && n != node && !IsIn(node, f.Declaration) && !f.Initializers.Any(i => IsIn(node, i)))
+                // ループ文自体のポイントはループの前に 1 回だけ通る（条件・更新・本体は複数回評価されうる）
+                if (n != node && (
+                    (n is ForStatementSyntax f && !IsIn(node, f.Declaration) && !f.Initializers.Any(i => IsIn(node, i))) ||
+                    n is WhileStatementSyntax or DoStatementSyntax ||
+                    (n is CommonForEachStatementSyntax fe && !IsIn(node, fe.Expression))))
                     exact = false;
                 return (id, exact);
             }
             if (n != node && MayBeSkipped(n)) exact = false;
-            // ラムダの中の式は、外側の文とは別の回数で評価される
-            if (n is AnonymousFunctionExpressionSyntax or MemberDeclarationSyntax and not GlobalStatementSyntax) return null;
+            // ラムダやローカル関数の中の式は、外側の文とは別の回数で評価される
+            if (n is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax and not GlobalStatementSyntax) return null;
         }
         return null;
     }

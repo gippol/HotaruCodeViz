@@ -53,10 +53,22 @@ public static partial class UserReferences
                     d = new(line, null, """#r の書き方は #r "C:\フォルダ\Lib.dll" です（パスを " で囲む）""");
                 else
                 {
-                    var path = Environment.ExpandEnvironmentVariables(m.Groups["path"].Value.Trim());
-                    d = path.Length == 0 ? new(line, null, "#r に DLL のパスがありません")
-                        : !Path.IsPathFullyQualified(path) ? new(line, null, $"DLL はフルパスで書いてください（C:\\ から始める）: {path}")
-                        : new(line, Path.GetFullPath(path), null);
+                    var rawPath = m.Groups["path"].Value.Trim();
+                    var path = rawPath.IndexOf('\0') >= 0 ? "" : Environment.ExpandEnvironmentVariables(rawPath);
+                    if (rawPath.IndexOf('\0') >= 0)
+                        d = new(line, null, $"DLL のパスが正しくありません: {rawPath}");
+                    else if (path.Length == 0)
+                        d = new(line, null, "#r に DLL のパスがありません");
+                    else if (!Path.IsPathFullyQualified(path))
+                        d = new(line, null, $"DLL はフルパスで書いてください（C:\\ から始める）: {path}");
+                    else
+                    {
+                        try { d = new(line, Path.GetFullPath(path), null); }
+                        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+                        {
+                            d = new(line, null, $"DLL のパスが正しくありません: {path}");
+                        }
+                    }
                 }
                 directives.Add(d);
                 chars ??= source.ToCharArray();
@@ -102,6 +114,7 @@ public static partial class UserReferences
         var errors = new List<string>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        var explicitEntries = new List<(string Path, Entry Entry)>();
         foreach (var d in directives)
         {
             if (d.Path is not { } path)
@@ -127,15 +140,21 @@ public static partial class UserReferences
             if (!names.Add(entry.Name)) continue; // 同じ DLL を 2 回書いた
             refs.Add(entry.Reference);
             files.Add(path);
+            explicitEntries.Add((path, entry));
+        }
 
-            // 同じフォルダにある依存 DLL も参照に入れる（入れないと CS0012 になることがある）
-            var queue = new Queue<Entry>([entry]);
+        // 同じフォルダにある依存 DLL も参照に入れる（明示された #r を先に確定させて上書きを防ぐ）
+        foreach (var (basePath, rootEntry) in explicitEntries)
+        {
+            var dir = Path.GetDirectoryName(basePath);
+            if (string.IsNullOrEmpty(dir)) continue;
+            var queue = new Queue<Entry>([rootEntry]);
             while (queue.TryDequeue(out var e))
             {
                 foreach (var dep in e.Dependencies)
                 {
                     if (IsBuiltIn(dep) || names.Contains(dep)) continue;
-                    var depPath = Path.Combine(Path.GetDirectoryName(path)!, dep + ".dll");
+                    var depPath = Path.Combine(dir, dep + ".dll");
                     if (!File.Exists(depPath) || !TryLoad(depPath, out var depEntry, out _)) continue;
                     if (!names.Add(depEntry.Name)) continue;
                     refs.Add(depEntry.Reference);
@@ -249,10 +268,28 @@ public static partial class UserReferences
         {
             byte[]? bytes;
             lock (Cache) bytes = Cache.TryGetValue(path, out var e) ? e.Bytes : null; // コンパイルに使ったのと同じ中身
+            bytes ??= File.ReadAllBytes(path);
             var pdb = Path.ChangeExtension(path, ".pdb");
-            using var dll = new MemoryStream(bytes ?? File.ReadAllBytes(path));
-            using var symbols = File.Exists(pdb) ? new MemoryStream(File.ReadAllBytes(pdb)) : null;
-            return LoadFromStream(dll, symbols);
+            if (File.Exists(pdb))
+            {
+                try
+                {
+                    var pdbBytes = File.ReadAllBytes(pdb);
+                    // LoadFromStream は Portable PDB（先頭 "BSJB"）のみ対応。Windows PDB や壊れた PDB ならシンボルなしで読む
+                    if (pdbBytes.Length >= 4 && pdbBytes[0] == 'B' && pdbBytes[1] == 'S' && pdbBytes[2] == 'J' && pdbBytes[3] == 'B')
+                    {
+                        using var dll = new MemoryStream(bytes);
+                        using var symbols = new MemoryStream(pdbBytes);
+                        return LoadFromStream(dll, symbols);
+                    }
+                }
+                catch
+                {
+                    // PDB が壊れている・ロックされている・不一致でも、DLL 本体は読み込める
+                }
+            }
+            using var dllOnly = new MemoryStream(bytes);
+            return LoadFromStream(dllOnly);
         }
 
         private static string NameOf(string file)

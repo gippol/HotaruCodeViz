@@ -85,7 +85,9 @@ public partial class MainWindow
     private void MoveTimeline(int index)
     {
         if (!CanTimeTravel) return;
-        TimelineSlider.Value = Math.Clamp(index, 0, (int)TimelineSlider.Maximum); // ValueChanged → ShowHistory
+        int clamped = Math.Clamp(index, 0, (int)TimelineSlider.Maximum);
+        if ((int)TimelineSlider.Value == clamped) ShowHistory(clamped);
+        else TimelineSlider.Value = clamped; // ValueChanged → ShowHistory
     }
 
     private void HistFirst_Click(object sender, RoutedEventArgs e) => MoveTimeline(0);
@@ -142,6 +144,7 @@ public partial class MainWindow
         _graph.ResetTrail();
         _watch.Clear();
         _prevWatch.Clear();
+        if (_watchEnabled) ArrayPanel.Clear();
 
         // 3. 変数ウォッチの「変化した」表示のために、同じ関数の1つ前の文の値を先に入れておく
         var statement = history.Get(s);

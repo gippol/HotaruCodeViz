@@ -41,22 +41,25 @@ public partial class MainWindow
     /// <summary>コンパイル結果から、使える条件を覚えて、使えなかった条件を知らせる。</summary>
     private void AcceptCompiledConditions(BuildResult result)
     {
+        var requested = result.BreakConditions ?? new Dictionary<int, string>();
         var errors = result.ConditionErrors ?? new();
         _compiledConditionIds = result.BreakConditionIds ?? new();
-        _compiledConditions = ActiveBreakConditions()
+        _compiledConditions = requested
             .Where(kv => !errors.ContainsKey(kv.Key))
             .ToDictionary(kv => kv.Key, kv => kv.Value);
 
         foreach (var (line, message) in errors.OrderBy(kv => kv.Key))
         {
-            _breakpointConditions.TryGetValue(line, out var text);
+            if (!requested.TryGetValue(line, out var text)) _breakpointConditions.TryGetValue(line, out text);
             AppendOutput($"⚠ 行 {line + 1} の条件「{text}」は使えません（この行では止まりません）\n   {message}\n");
         }
 
+        int gen = _runGeneration;
         Tracer.OnConditionError = (id, message) => Dispatcher.BeginInvoke(() =>
         {
+            if (_closing || gen != _runGeneration) return;
             int line = _compiledConditionIds.TryGetValue(id, out var l) ? l : -1;
-            _breakpointConditions.TryGetValue(line, out var text);
+            if (!_compiledConditions.TryGetValue(line, out var text)) _breakpointConditions.TryGetValue(line, out text);
             AppendOutput($"⚠ 行 {line + 1} の条件「{text}」で例外が出たので false とみなしました（以後は表示しません）\n   {message}\n");
         });
     }

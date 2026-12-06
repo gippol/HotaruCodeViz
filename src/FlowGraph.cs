@@ -538,9 +538,11 @@ public sealed class FlowTracker
     private readonly int[] _blockGraph; // 全体のブロック番号 → グラフ
     private readonly int[] _blockLocal; // 全体のブロック番号 → グラフの中の番号
     private readonly bool[] _observable; // 計装ポイントのあるブロック
+    private readonly object _lock = new();
     private readonly Dictionary<long, Route?> _paths = new();
     private readonly List<Dictionary<int, (int Block, int Order)>> _frames = [new()];
-    private int _thread = -1;
+    private readonly AsyncLocal<bool> _owner = new();
+    private int _ownerClaimed;
 
     /// <summary>全体のブロック番号 → 通った回数。</summary>
     public long[] BlockCounts { get; }
@@ -581,11 +583,13 @@ public sealed class FlowTracker
 
     private bool Owns()
     {
-        int me = Environment.CurrentManagedThreadId;
-        if (_thread == me) return true;
-        if (_thread != -1) return false;
-        _thread = me;
-        return true;
+        if (_owner.Value) return true;
+        if (Interlocked.CompareExchange(ref _ownerClaimed, 1, 0) == 0)
+        {
+            _owner.Value = true;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>文・条件の計装ポイントを通った。</summary>
@@ -595,42 +599,52 @@ public sealed class FlowTracker
         int b = _hitBlock[id];
         if (b < 0 || !Owns()) return;
 
-        var frame = _frames[^1];
-        int g = _blockGraph[b];
-        int order = _hitOrder[id];
-        if (frame.TryGetValue(g, out var last))
+        lock (_lock)
         {
-            if (last.Block != b) Move(last.Block, b);
-            else if (order <= last.Order) Move(b, b); // 同じブロックにもう一度入った（ループ）
+            var frame = _frames[^1];
+            int g = _blockGraph[b];
+            int order = _hitOrder[id];
+            if (frame.TryGetValue(g, out var last))
+            {
+                if (last.Block != b) Move(last.Block, b);
+                else if (order <= last.Order) Move(b, b); // 同じブロックにもう一度入った（ループ）
+            }
+            else
+            {
+                Move(EntryOf(g), b);
+            }
+            frame[g] = (b, order);
         }
-        else
-        {
-            Move(EntryOf(g), b);
-        }
-        frame[g] = (b, order);
     }
 
     /// <summary>メソッドに入った（Tracer.Enter）。</summary>
     public void Push()
     {
-        if (Owns()) _frames.Add(new());
+        if (!Owns()) return;
+        lock (_lock) _frames.Add(new());
     }
 
     /// <summary>メソッドから出た（Tracer.Exit）。最後のブロックから終わりのブロックまでの道筋を数える。</summary>
     public void Pop()
     {
-        if (!Owns() || _frames.Count <= 1) return;
-        Finish(_frames[^1]);
-        _frames.RemoveAt(_frames.Count - 1);
+        if (!Owns()) return;
+        lock (_lock)
+        {
+            if (_frames.Count <= 1) return;
+            Finish(_frames[^1]);
+            _frames.RemoveAt(_frames.Count - 1);
+        }
     }
 
     /// <summary>プログラムが最後まで終わった。</summary>
     public void Finish()
     {
-        if (!Owns()) return;
-        for (int i = _frames.Count - 1; i >= 0; i--) Finish(_frames[i]);
-        _frames.Clear();
-        _frames.Add(new());
+        lock (_lock)
+        {
+            for (int i = _frames.Count - 1; i >= 0; i--) Finish(_frames[i]);
+            _frames.Clear();
+            _frames.Add(new());
+        }
     }
 
     private void Finish(Dictionary<int, (int Block, int Order)> frame)

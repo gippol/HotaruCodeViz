@@ -50,6 +50,8 @@ public static class BatchRunner
         Tracer.FastForward = true;
         Tracer.MaxSteps = maxSteps;
         configure?.Invoke();
+        var prevIn = Console.In;
+        var prevOut = Console.Out;
         Console.SetIn(new StringReader(input));
         Console.SetOut(output);
 
@@ -73,6 +75,11 @@ public static class BatchRunner
         {
             end = BatchEnd.Failed;
             error = ex;
+        }
+        finally
+        {
+            Console.SetIn(prevIn);
+            Console.SetOut(prevOut);
         }
         var seconds = sw.Elapsed.TotalSeconds;
         // 上限を超えた 1 歩目で止まるので、上限にそろえる

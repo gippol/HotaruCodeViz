@@ -101,6 +101,9 @@ public static partial class Tracer
 
     private static void Overflowed(int id, long a, string op, long b, Int128 exact, long wrapped, string type)
     {
+        // 値の文字列化（ユーザーの ToString など）の中では数えない・止まらない
+        if (_busy) return;
+
         bool first;
         lock (_overflowCounts)
         {
@@ -116,8 +119,6 @@ public static partial class Tracer
         var report = new OverflowReport(id, detail, N(wrapped));
         OnOverflow?.Invoke(report);
 
-        // 値の文字列化（ユーザーの ToString など）の中では止まらない
-        if (_busy) return;
         if (!StopOnOverflow)
         {
             if (CountOverflowSteps) Interlocked.Increment(ref _steps);

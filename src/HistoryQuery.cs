@@ -101,7 +101,7 @@ public sealed class QValue
             var c = k < shot.Items.Count ? shot.Items[k] : Unknown;
             items.Add(p.Kind == QKind.List || c.Kind == QKind.List ? Merge(p, c) : p.IsKnown ? p : c);
         }
-        return List(items, parsed.Total ?? shot.Total);
+        return List(items, shot.Total ?? parsed.Total);
     }
 
     /// <summary>配列タブ用のコピーから作る（数・bool・文字。2 次元はリストのリスト）。</summary>
@@ -111,7 +111,7 @@ public sealed class QValue
         {
             CellKind.Bool => Of(d != 0),
             CellKind.Char => Char((char)d),
-            _ => d is >= (double)decimal.MinValue and <= (double)decimal.MaxValue ? Of((decimal)d) : Unknown,
+            _ => d is > (double)decimal.MinValue and < (double)decimal.MaxValue ? Of((decimal)d) : Unknown,
         };
         if (!shot.Is2D)
             return List(Enumerable.Range(0, shot.Cols).Select(c => Cell(shot[0, c])).ToList(), shot.TotalCols);
@@ -133,11 +133,24 @@ public sealed class QValue
             {
                 case '[': return ReadList();
                 case '{': return ReadMap();
-                case '"' when ClosingQuote('"') is { } end && (!topLevel || end == s.Length - 1):
-                    return Unescape(s[(_pos + 1)..end], end);
-                case '\'' when ClosingQuote('\'') is { } end && (!topLevel || end == s.Length - 1):
-                    var c = Unescape(s[(_pos + 1)..end], end);
-                    return c.Kind == QKind.String && c.Str.Length == 1 ? Char(c.Str[0]) : c;
+                case '"':
+                    if (ClosingQuote('"') is { } end && (!topLevel || end == s.Length - 1))
+                        return Unescape(s[(_pos + 1)..end], end);
+                    if (cut) { _pos = s.Length; return Unknown; }
+                    break;
+                case '\'':
+                    if (s.AsSpan(_pos).StartsWith("'''") && (!topLevel || _pos + 3 == s.Length))
+                    {
+                        _pos += 3;
+                        return Char('\'');
+                    }
+                    if (ClosingQuote('\'') is { } end2 && (!topLevel || end2 == s.Length - 1))
+                    {
+                        var c = Unescape(s[(_pos + 1)..end2], end2);
+                        return c.Kind == QKind.String && c.Str.Length == 1 ? Char(c.Str[0]) : c;
+                    }
+                    if (cut) { _pos = s.Length; return Unknown; }
+                    break;
             }
             return Atom(topLevel);
         }
@@ -744,7 +757,7 @@ public static class HistoryQuery
         private Func<long, int> _frameAt = null!;
         private readonly Dictionary<string, QValue> _cache = new();
         // changed()：(どの changed か, 変数の置き場所) → 前に見た値
-        private readonly Dictionary<(QCall, string), string> _previous = new();
+        private readonly Dictionary<(QCall, string), QValue> _previous = new();
         // このステップでの changed() の答え
         private readonly Dictionary<QCall, QValue> _changed = new(ReferenceEqualityComparer.Instance);
 
@@ -793,10 +806,50 @@ public static class HistoryQuery
                 return i >= 0 && _info.VarKinds is { } kinds && i < kinds.Length && kinds[i] is VarKind.StaticField or VarKind.InstanceField;
             });
             var place = fieldsOnly ? "*" : $"{_info.Scope}#{_frameAt(_ev.Step)}";
-            var text = current.ToString();
-            bool changed = _previous.TryGetValue((call, place), out var before) && before != text;
-            _previous[(call, place)] = text;
+            bool changed = _previous.TryGetValue((call, place), out var before) && ValuesDiffer(before, current);
+            _previous[(call, place)] = current;
             _changed[call] = QValue.Of(changed);
+        }
+
+        /// <summary>
+        /// 配列コピー（ArrayShot）の有無で要素数が 16 と 300 に揺れても誤検知しないように比較する。
+        /// 両方で分かっている範囲に違いがあるときだけ true。
+        /// </summary>
+        private static bool ValuesDiffer(QValue a, QValue b)
+        {
+            if (!a.IsKnown || !b.IsKnown) return false;
+            if (a.Kind != b.Kind) return true;
+            switch (a.Kind)
+            {
+                case QKind.Null: return false;
+                case QKind.Bool: return a.Bool != b.Bool;
+                case QKind.Number: return a.Num != b.Num;
+                case QKind.String:
+                case QKind.Char:
+                case QKind.Raw:
+                    return a.Str != b.Str;
+                case QKind.List:
+                    if (a.Total is { } ta && b.Total is { } tb && ta != tb) return true;
+                    int min = Math.Min(a.Items.Count, b.Items.Count);
+                    for (int i = 0; i < min; i++)
+                        if (ValuesDiffer(a.Items[i], b.Items[i])) return true;
+                    return false;
+                case QKind.Map:
+                    if (a.Total is { } ma && b.Total is { } mb && ma != mb) return true;
+                    var mapA = new Dictionary<string, QValue>();
+                    foreach (var (k, v) in a.Pairs) mapA[k.ToString()] = v;
+                    var mapB = new Dictionary<string, QValue>();
+                    foreach (var (k, v) in b.Pairs) mapB[k.ToString()] = v;
+                    foreach (var (k, va) in mapA)
+                        if (mapB.TryGetValue(k, out var vb) && ValuesDiffer(va, vb)) return true;
+                    bool completeA = a.Total is { } ca && a.Pairs.Count == ca;
+                    bool completeB = b.Total is { } cb && b.Pairs.Count == cb;
+                    if (completeA && completeB && (mapA.Count != mapB.Count || mapA.Keys.Any(k => !mapB.ContainsKey(k))))
+                        return true;
+                    return false;
+                default:
+                    return a.ToString() != b.ToString();
+            }
         }
     }
 }

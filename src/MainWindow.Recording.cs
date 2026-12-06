@@ -38,15 +38,25 @@ public partial class MainWindow
         if (_audioOnlyPath is not null) StopAudioRecording(); // 録画のほうで一緒に録音する
 
         bool withAudio = CanRecordAudio;
-        _recorder = new ScreenRecorder(RootPanel, withAudio ? _sound : null);
-        _recorder.FrameCaptured += () =>
-            RecordingText.Text = $"● 録画中 {_recorder.Elapsed:m\\:ss}" + (withAudio ? "（音あり）" : "");
-        _recorder.MaxDurationReached += async () =>
+        var rec = new ScreenRecorder(RootPanel, withAudio ? _sound : null);
+        rec.FrameCaptured += () =>
+            RecordingText.Text = $"● 録画中 {rec.Elapsed:m\\:ss}" + (withAudio ? "（音あり）" : "");
+        rec.MaxDurationReached += async () =>
         {
             AppendOutput($"⏺ 録画は {ScreenRecorder.MaxDuration.TotalMinutes:0} 分までなので止めました\n");
             await StopVideoRecordingAsync();
         };
-        _recorder.Start();
+        try
+        {
+            rec.Start();
+        }
+        catch (Exception ex)
+        {
+            rec.Abort();
+            AppendOutput($"⚠ 録画を始められませんでした: {ex.Message}\n");
+            return;
+        }
+        _recorder = rec;
         RecordVideoButton.Content = "⏹ 録画を止める";
         RecordAudioButton.IsEnabled = false;
         if (_ffmpeg is null) AppendOutput("⏺ 録画を始めました（ffmpeg が見つからないので GIF だけ・音なし）\n");
@@ -101,12 +111,22 @@ public partial class MainWindow
             SoundCheck.IsChecked = true;
             if (!SoundOn) return;
         }
-        Directory.CreateDirectory(ScreenRecorder.OutputDirectory);
-        _audioOnlyPath = Path.Combine(ScreenRecorder.OutputDirectory, "録音_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".wav");
-        _sound!.StartRecording(_audioOnlyPath);
-        RecordAudioButton.Content = "⏹ 録音を止める";
-        RecordingText.Text = "● 録音中";
-        AppendOutput("🎙 録音を始めました\n");
+        try
+        {
+            Directory.CreateDirectory(ScreenRecorder.OutputDirectory);
+            var path = Path.Combine(ScreenRecorder.OutputDirectory, "録音_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".wav");
+            _sound!.StartRecording(path);
+            _audioOnlyPath = path;
+            RecordAudioButton.Content = "⏹ 録音を止める";
+            RecordingText.Text = "● 録音中";
+            AppendOutput("🎙 録音を始めました\n");
+        }
+        catch (Exception ex)
+        {
+            _sound?.StopRecording();
+            _audioOnlyPath = null;
+            AppendOutput($"⚠ 録音を始められませんでした: {ex.Message}\n");
+        }
     }
 
     private void StopAudioRecording()
